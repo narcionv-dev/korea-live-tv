@@ -58,8 +58,9 @@ python3 scripts/check_channels.py --strict   # 하나라도 실패하면 종료�
 ## 4. 현재 상태 (2026-12-17)
 
 - **0단계 완료(까비)** — 저장소 개설, `AI OFFICE` 문서 체계, 초기 공식 무료 채널 8개(`channels/channels.json`), 헬스체크 스크립트·CI 골격. 헬스체크 8/8 정상.
-- **1단계 구현 완료·검수 대기(까바)** — `feat/stage1-android-skeleton` 브랜치. Gradle/Kotlin 골격(`com.kkabi.korealivetv`, `minSdk 26`·`compileSdk 35`), Compose 채널 목록(분류·상태 표시), Media3 HLS(국회방송) + WebView 재생, HLS 실패 시 `fallbackUrl` 자동 폴백, 가로 고정·전체화면 토글, 뒤로가기·해제 처리. 단위 테스트 29개 통과, `assembleDebug` 성공. 기기(에뮬레이터) 확인은 까비 E2E에서.
-- 2단계(원격 JSON·헬스체크 CI·E2E·RAM 누수 점검) → 3단계(고정 서명 APK 전달) 순서로 진행한다.
+- **1단계 완료·병합(까바 구현 → 까비 검수, PR #1 / `89c9f66`)** — Gradle/Kotlin 골격(`com.kkabi.korealivetv`, `minSdk 26`·`compileSdk 35`), Compose 채널 목록(분류·상태 표시), Media3 HLS(국회방송) + WebView 재생, HLS 실패 시 `fallbackUrl` 자동 폴백, 가로 고정·전체화면 토글, 뒤로가기·해제 처리. debug APK `0.1.1` 전달.
+- **2단계 구현 완료·PR #2 검수 대기(까바)** — 원격 `channels.json`(3초 타임아웃, 실패 시 내장 사본 폴백) + 백그라운드 로딩·새로고침·기준 표시, HLS 자동 재개, WebView 파일 접근 차단, 상태 뱃지(`점검`·`🔒 로그인 후 재생`). 단위 테스트 49개 통과, lint 0 errors, debug APK `0.2.1`.
+- 남은 일: 까비 에뮬레이터 E2E(`STATE_READY`·전체화면·10회 전환 RAM), 헬스체크 CI 정착 → 3단계(고정 서명 APK 전달).
 
 ### 빌드
 

@@ -49,8 +49,13 @@ class WebPlayerHost(
                 domStorageEnabled = true
                 loadsImagesAutomatically = true
                 mediaPlaybackRequiresUserGesture = false
-                // 방송사 페이지가 https 안에서 http 이미지·영상을 섞어 쓰는 경우만 허용한다(스크립트는 차단 유지).
+                // --- 보안 하드닝 (1단계 검수 반영) ---
+                // 방송사 페이지는 로컬 파일을 읽을 필요가 없다. file://·content:// 접근을 끈다.
+                allowFileAccess = false
+                allowContentAccess = false
+                // https 페이지 안의 http 이미지·영상만 허용한다(스크립트는 차단 유지).
                 mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                setGeolocationEnabled(false)
                 setSupportMultipleWindows(false)
                 cacheMode = WebSettings.LOAD_DEFAULT
             }

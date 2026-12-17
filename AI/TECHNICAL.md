@@ -23,7 +23,7 @@
 | `minSdk` / `compileSdk` / `targetSdk` | 26 / 35 / 35 |
 | 권한 | `INTERNET` 만 (네트워크 상태 확인이 필요하면 `ACCESS_NETWORK_STATE` 추가) |
 | 플레이어 | `androidx.media3:media3-exoplayer`, `media3-ui` (HLS는 `media3-exoplayer-hls`) |
-| WebView | `javaScriptEnabled`, `domStorageEnabled`, `mediaPlaybackRequiresUserGesture = false`, 쿠키 허용, `WebChromeClient.onShowCustomView` 전체화면 |
+| WebView | `javaScriptEnabled`, `domStorageEnabled`, `mediaPlaybackRequiresUserGesture = false`, 쿠키 허용, `allowFileAccess = false`·`allowContentAccess = false`, `mixedContentMode = MIXED_CONTENT_COMPATIBILITY_MODE`, `WebChromeClient.onShowCustomView` 전체화면 |
 | 화면 | 목록=세로, 재생=가로(센서 회전 허용)+전체화면 토글 |
 
 ### 실제 적용값 (1단계 구현)
@@ -34,18 +34,32 @@
 | Compose | BOM 2024.10.01, material3 |
 | Media3 | 1.4.1 (`media3-exoplayer`·`media3-exoplayer-hls`·`media3-ui`) |
 | 메모리 설정 | `org.gradle.jvmargs=-Xmx2g` (4GB 환경에서도 빌드되게), Kotlin 데몬 `-Xmx1g` |
-| 버전 | `versionCode` = `GITHUB_RUN_NUMBER`(로컬 1), `versionName` = `0.1.<run>` |
+| 버전 | `versionCode` = `GITHUB_RUN_NUMBER`(로컬 1), `versionName` = `0.<단계>.<run>` (2단계: `0.2.<run>`) |
 | 고정 서명 | `-PkkabiSigningStoreFile`·`-PkkabiSigningStorePassword`·`-PkkabiSigningKeyAlias`(·`-PkkabiSigningKeyPassword`) 또는 같은 이름의 환경변수, 없으면 debug 서명 |
 
 ### 로컬 빌드·테스트
 
 ```bash
-./gradlew testDebugUnitTest assembleDebug   # 단위 테스트 29개 + app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest assembleDebug   # 단위 테스트 49개 + app/build/outputs/apk/debug/app-debug.apk
 ./gradlew lintDebug                          # 0 errors 유지
 ```
 
-- 단위 테스트는 JVM에서 돌고 `org.json`은 `testImplementation("org.json:json")`로 실제 구현을 쓴다(android.jar 스텁 회피).
+- 4GB 램 환경에서 `lintDebug`까지 한 번에 돌리면 Gradle 데몬이 OOM으로 죽는다(`hs_err_pid*.log`). `assembleDebug`·`lintDebug`를 나눠 실행하거나 `-Dorg.gradle.jvmargs="-Xmx1300m -XX:MaxMetaspaceSize=512m"`로 낮춘다.
+- 단위 테스트는 JVM에서 돌고 `org.json`은 `testImplementation("org.json:json")`로 실제 구현을 쓴다(android.jar 스텁 회피). 비동기 로딩 테스트는 `kotlinx-coroutines-test`(`StandardTestDispatcher` + `Dispatchers.setMain`).
 - `ChannelDataTest`가 `app/src/main/assets/channels.json`과 `channels/channels.json`이 **같은지** 검사한다. `check_channels.py --update`로 원본 `status`를 바꿨으면 assets 사본도 다시 복사해야 테스트가 통과한다.
+
+## 2-1. 원격 채널 목록 (2단계)
+
+| 항목 | 값 |
+| --- | --- |
+| 원격 주소 | `https://raw.githubusercontent.com/narcionv-dev/korea-live-tv/main/channels/channels.json` (`ChannelCatalog.REMOTE_URL`) |
+| 타임아웃 | `connectTimeout=3000`, `readTimeout=3000` (`ChannelRepository.REMOTE_TIMEOUT_MS`, `UrlConnectionTextFetcher`) |
+| 성공 판정 | HTTP 2xx + JSON 파싱 결과 `channels`가 1개 이상 |
+| 폴백 | 타임아웃·HTTP 오류·연결 실패·JSON 깨짐·빈 목록 → `assets/channels.json`, 사유는 `RemoteFailure`(`TIMEOUT`·`HTTP_ERROR`·`INVALID_JSON`·`EMPTY`·`NETWORK`) |
+| 스레드 | 읽기·파싱 모두 `Dispatchers.IO` (`ChannelListViewModel`). 메인 스레드 네트워크·동기 파싱 없음 |
+| 화면 | 상단 기준 뱃지(원격 최신/내장 사본) + 실패 사유 한 줄, 새로고침(당겨서/버튼) |
+| 실패 시 동작 | 내장 사본까지 비었을 때만 오류 화면(그 외에는 목록을 항상 보여 준다) |
+| 권한 | `INTERNET`만 — 네트워크 상태 확인 API를 쓰지 않아 `ACCESS_NETWORK_STATE`는 계속 제거 |
 
 ## 3. 헬스체크 (`scripts/check_channels.py`)
 

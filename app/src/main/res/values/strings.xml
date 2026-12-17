@@ -3,6 +3,15 @@
     <string name="app_name">한국 실시간 TV</string>
     <string name="list_subtitle">방송사 공식 무료 라이브 · %1$d개 채널</string>
 
+    <!-- 목록: 불러오기·새로고침·기준 표시 -->
+    <string name="list_loading">채널 목록을 불러오는 중…</string>
+    <string name="list_refresh">새로고침</string>
+    <string name="list_source_remote">원격 최신</string>
+    <string name="list_source_bundled">내장 사본</string>
+    <string name="list_source_loading">불러오는 중</string>
+    <string name="list_source_bundled_notice">원격 목록을 받지 못해 내장 사본을 표시합니다 · %1$s</string>
+    <string name="list_refresh_failed">새로고침 실패 — 표시 중인 목록을 유지합니다 (%1$s)</string>
+
     <string name="player_fullscreen">전체화면</string>
     <string name="player_fullscreen_exit">창 모드</string>
     <string name="player_close">닫기</string>
@@ -12,5 +21,5 @@
     <string name="fallback_no_url">대체 주소가 없어 재생할 수 없습니다</string>
 
     <string name="list_error_title">채널 목록을 읽지 못했습니다</string>
-    <string name="list_error_hint">assets/channels.json 파일을 확인해 주세요.</string>
+    <string name="list_error_hint">네트워크를 확인하고 새로고침하거나, 앱을 다시 설치해 주세요(내장 channels.json).</string>
 </resources>
