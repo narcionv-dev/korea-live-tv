@@ -62,7 +62,11 @@
 - 주의: 4GB 램에서 `assembleDebug`·`lintDebug`를 한 번에 돌리면 Gradle 데몬이 OOM으로 죽는다(`hs_err_pid*.log`). 나눠 실행하거나 데몬 힙을 낮춰야 한다(`AI/TECHNICAL.md` §2 참고)
 
 ### Final Result
-- 구현·자체 검증 완료(49/49 테스트, lint 0 errors, APK `0.2.1`). 커밋·PR #2 제출 결과는 아래에 덧붙인다.
+- 구현·자체 검증 완료(49/49 테스트, lint 0 errors, APK `0.2.1`).
+- 커밋 `1ec9f03`(19 files, +1175/−128) → 브랜치 푸시 성공(`@narcion-spec` Write 승격 확인: `permissions.push=true`).
+- **PR #2 제출**: https://github.com/narcionv-dev/korea-live-tv/pull/2 — `OPEN`·`MERGEABLE`·`mergeStateStatus CLEAN`, **merge 하지 않음**(검수·병합은 까비 몫).
+- CI: `channel-health`는 `pull_request` 트리거 경로(`channels/**`·`scripts/check_channels.py`)가 이 PR에 없어 실행되지 않았다(체크 없음) — 까비가 `workflow_dispatch`로 돌리거나 2단계 CI 정착 때 정리하면 된다. 대신 로컬 `python3 scripts/check_channels.py` → **8개 · 정상 6 · 점검 0 · 로그인필요 2**(2026-12-17 20:40 KST).
+- 미완: 까비 에뮬레이터 E2E(원격 목록·새로고침·자동 재개·폴백 토스트 1회·10회 전환 RAM).
 
 ---
 
