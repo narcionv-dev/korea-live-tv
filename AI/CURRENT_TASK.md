@@ -65,9 +65,11 @@
   - ✅ KBS 1TV / KBS 2TV / MBC 온에어 / YTN / 연합뉴스TV — 200 · 페이지 응답
   - 🔒 EBS 1TV / EBS 2TV — 200 · 페이지 응답(로그인·서명 주의 채널)
 - `--json` 출력 형식 확인, `--update`로 `channels.json`의 `status`·`last_checked` 반영 확인
+- 새 클론(`git clone --depth 1`)에서 스크립트 재실행 → 동일 결과. 원격 JSON 주소 `https://raw.githubusercontent.com/narcionv-dev/korea-live-tv/main/channels/channels.json` → `200`
+- CI 첫 실행 성공: Actions run `50031440483`(`channel-health`, 23초) — 러너에서 `8개 · 정상 6 · 점검 0 · 로그인필요 2` 동일
 
 ### Final Result
-- 0단계 완료. 1단계는 까바 착수 대기.
+- 0단계 완료. `main` `ccc494a`(문서·채널·스크립트) + `959f3c5`(워크플로). 1단계는 까바 착수 대기.
 
 ### 미해결 (까비 확인 필요)
 - `@narcion-spec` 초대가 GitHub 기본값인 **`read`** 로 발송됐다. 까바가 **수락한 뒤** 저장소 `Settings → Access`에서 역할을 **Write**로 올려야 `main` 직접 푸시·브랜치 푸시가 가능하다(까비가 처리).

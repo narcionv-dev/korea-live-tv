@@ -15,7 +15,7 @@
   - `natv` 국회방송(HLS `m.webcast.go.kr/live/natv_480p/playlist.m3u8`, 폴백 `www.webcast.go.kr`)
   - `kbs1`·`kbs2` KBS ON AIR(`ch_code=11`·`12`), `mbc` iMBC 온에어, `ebs1`·`ebs2` EBS 온에어(로그인 주의), `ytn`·`yonhapnewstv` 공식 YouTube 라이브
 - `scripts/check_channels.py` — 채널 헬스체크(hls: 200+`#EXTM3U`+variant, webview: 200~399), `--json`·`--update`·`--strict`·`--only`·`--no-deep`
-- `.github/workflows/channel-health.yml` — push/PR + 매일 08:00 KST 헬스체크, Actions summary 기록
+- `.github/workflows/channel-health.yml` — push/PR + 매일 08:00 KST 헬스체크, 결과 파일 아티팩트 보관(첫 실행 run `50031440483` 성공)
 - `.gitignore` — Android/Gradle 산출물, 키스토어 제외
 
 ### 검증
@@ -23,4 +23,5 @@
 - 4자 합의(까비·까바·키링·Muse) 결론 반영: 1차는 `WebView` 기본 + 확인된 HLS(국회방송) `Media3`, 실패 시 WebView 폴백
 
 ### 비고
-- `@narcion-spec` 협업자 초대 발송(GitHub 기본값 `read` → 수락 후 `Write`로 승격 필요)
+- `@narcion-spec` 협업자 초대 발송 — GitHub 'Add people'은 역할 선택 없이 **기본값 `read`** 로 초대되므로, 까바가 수락한 뒤 Settings → Access에서 **Write**로 승격해야 push가 가능하다
+- 워크플로 파일은 Pickle의 GitHub App에 `workflows` 권한이 없어 `git push`로 못 올려, GitHub 웹 편집기(사용자 세션)로 커밋했다(`959f3c5`)

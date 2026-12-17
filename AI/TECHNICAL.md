@@ -44,8 +44,10 @@ python3 scripts/check_channels.py --no-deep       # hls variant 2차 확인 생�
 ## 4. CI (`.github/workflows/channel-health.yml`)
 
 - 트리거: `main` push, PR, 매일 08:00 KST(23:00 UTC), 수동 실행
-- 하는 일: `check_channels.py --json` 실행 → Actions summary에 표·요약 기록
-- 실패 채널이 있어도 **워크플로는 실패시키지 않는다**(방송사 사정으로 일시 오류가 잦다). `--strict`는 수동 점검용.
+- 하는 일: `check_channels.py`를 표·JSON으로 실행하고 `health.txt`·`health.json`을 아티팩트로 남긴다
+- 실패 채널이 있어도 **워크플로는 실패시키지 않는다**(방송사 사정으로 일시 오류가 잦다). `--strict`는 수동 점검용
+- 2026-12-17 첫 실행 성공: run `50031440483` (23초) — 채널 8개 · 정상 6 · 점검 0 · 로그인필요 2
+- 남은 일(2단계): Actions summary 표 출력·`--update` 자동 커밋은 까바 계정에서 워크플로를 편집해 추가한다(Pickle의 GitHub App은 `workflows` 권한이 없어 워크플로 파일을 쓸 수 없다)
 
 ## 5. 검증 기준(2단계에서 확정)
 
