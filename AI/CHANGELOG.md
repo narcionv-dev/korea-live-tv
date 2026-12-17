@@ -22,7 +22,7 @@
 - RAM 누수: 새 경로 없음(`applicationContext.assets` 캐처 유지, `onDestroy`에서 플레이어·WebView 해제)
 
 ### 산출물
-- `downloads/korea-live-tv_v0.3.1-release-debugsigned.apk` — **2,479,020B** · sha256 `1e522916e1e7252638e8167829717286bc04a9fa8916060e7f2b5321f7bf8458` (R8 적용 릴리스, Android Debug 인증서 — 이전 전달본과 같은 인증서로 덮어 설치 가능)
+- `downloads/korea-live-tv_v0.3.1-release-debugsigned.apk` — **2,479,020B** · sha256 `22abf706c1748ca27d4cf0e9fc0a0b227a49246c28f80bf88b1433a68c19c804` (R8 적용 릴리스, Android Debug 인증서 — 이전 전달본과 같은 인증서로 덮어 설치 가능. 병합 후 `main` `0416fbc`에서 재빌드해 전달)
 - `downloads/korea-live-tv_v0.3.1-debug.apk` — **12,914,712B** · sha256 `dc42641eb7e39ce6637c62f066321df5ce5627e65ffc6af0a3c4113c9608b57b`
 - `downloads/korea-live-tv_v0.3.1-release-unsigned.apk` — **2,470,828B** · sha256 `3880ec56ac447452c1484b0590c81331ceca845214ec4b9c09cf0a7efc7b247e` (키 없음 → 설치 불가)
 - 고정 키: korea-live-tv 전용/공용 릴리스 키스토어가 없어 **새 키를 만들지 않았다**(다른 앱 키도 재사용하지 않음) — 까비/주민균 결정 사항

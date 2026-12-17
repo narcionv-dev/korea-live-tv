@@ -95,7 +95,7 @@
 | 문서 정합 | `CURRENT_TASK`·`ARCHITECTURE`·`TECHNICAL`·`CHANGELOG`의 버전 규칙(`0.3.<run>`)·R8·서명 우선순위·응답 상한(256K자·`TOO_LARGE`)·RAM 임계 제안값 서술이 코드와 일치 |
 | 병합 | `gh pr merge 3 --merge` → merge commit **`b353480`**(2026-12-17 22:33 KST), 브랜치 유지 |
 | CI summary 반영 | 웹 편집기 세션으로 `.github/workflows/channel-health.yml` 업로드(커밋 **`944e5e8`**) — `main` 파일이 `drafts/` 보완본과 **바이트 동일**(sha256 `327f80f3…`), `gh run` `50065555898` 실행 확인 |
-| APK(검수 빌드) | debug `12,914,712B` sha256 `dc42641e…08b57b` · 릴리스 debug 서명 `2,479,020B` sha256 `1e522916…bf8458` · 릴리스 unsigned `2,470,828B` sha256 `3880ec56…7b247e` |
+| APK(전달본) | 병합 후 `main` `0416fbc`(앱 소스는 검수 트리 `1ea2434`와 동일)에서 재빌드 — debug `12,914,712B` sha256 `dc42641e…08b57b` · 릴리스 debug 서명 `2,479,020B` sha256 `22abf706…19c804` · 릴리스 unsigned `2,470,828B` sha256 `3880ec56…7b247e` |
 | 고정 키 | korea-live-tv 전용/공용 릴리스 키스토어 **없음** — `downloads/comic-viewer-signing/kkabi-debug.jks`·`downloads/k-meme-signing/k-meme-release.jks`는 각 앱 전용이라 재사용하지 않고, 새 키도 만들지 않았다(까비 판단 대기) |
 | 실기기 E2E | **미실시** — 기기·에뮬레이터 부재. R8 릴리스 APK 실행·재생, `다시 시도`, WebView 오류 안내, 10회 전환 RAM은 사용자 기기에서 확인 필요 |
 

@@ -81,6 +81,6 @@ app/src/main/
 - [x] PR #3 검수·병합 — 까비(결함 0건, merge commit `b353480`, 2026-12-17 22:33 KST)
 - [ ] 고정 키스토어로 서명한 릴리스 APK 빌드(키는 저장소에 커밋하지 않는다) — 까비
   - korea-live-tv 전용/공용 릴리스 키스토어 없음(`comic-viewer-android`·`k-meme-android` 키는 각 앱 전용). 새 키를 임의로 만들지 않았으므로, 키 생성 여부는 까비/주민균 결정 사항
-- [x] `main` 병합 뒤 최종본 빌드·전달 — 까비가 `b353480` 트리에서 debug 키 서명 릴리스 APK(`2,479,020B`, R8 적용)와 debug APK를 `downloads/`로 전달(고정 키는 미보유)
+- [x] `main` 병합 뒤 최종본 빌드·전달 — 까비가 병합 뒤 `main`(앱 소스는 `1ea2434`와 동일, 빌드 `0416fbc`)에서 debug 키 서명 릴리스 APK(`2,479,020B`, R8 적용)와 debug APK를 `downloads/`로 전달(고정 키는 미보유)
 - [ ] 설치·실행·채널 3개 이상 재생 확인 후 사용자에게 전달, `AI/CHANGELOG.md`에 빌드 해시 기록 — 까비
 - [ ] 기기 확인에서 문제가 나오면 `-PkkabiReleaseMinify=false`로 비축소 릴리스로 대체(까바가 비상 스위치 마련)
