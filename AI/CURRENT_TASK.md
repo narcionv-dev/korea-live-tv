@@ -4,6 +4,86 @@
 
 ---
 
+## Task (2026-12-17, 3단계) — **고정 서명·release 빌드(ProGuard/R8) 점검 · 2단계 메모 반영 · CI summary 보완** (구현·검증 완료 · PR 제출)
+담당 **까바(@narcion-spec)** · 기준 `main` `a5226d9` · 브랜치 `feat/stage3-release-prep` · `main` 직접 푸시 없이 PR 제출
+
+### Goal
+릴리스 빌드가 실제로 "릴리스답게" 만들어지는지 확인한다 — 고정 키 서명 경로, R8 축소·난독화에서 Media3/Compose/WebView/JSON이 깨지지 않는지, 버전 규칙(`0.3.<run>`)이 맞는지, 그리고 `assembleRelease`가 통과하는지. 함께 2단계 검수에서 남긴 비차단 메모를 반영하고, CI에 실패 채널 요약(`GITHUB_STEP_SUMMARY`)을 넣는 보완본을 만든다(워크플로는 직접 푸시 불가 → `drafts/`).
+
+### Scope
+- `app/build.gradle.kts`: `versionName = 0.3.<run>`, release `isMinifyEnabled`·`isShrinkResources` 기본 켜짐, 서명 우선순위(고정 키 → `-PkkabiReleaseDebugSign=true`일 때 debug 키 → 없으면 unsigned), 스위치 `-PkkabiReleaseMinify=false`
+- `app/proguard-rules.pro`: 앱 패키지·Activity/Application·Media3·Compose runtime·WebView 클라이언트·org.json keep + keepattributes
+- 2단계 메모 반영: 원격 응답 크기 상한(256K자, `TOO_LARGE`), 첫 로딩 실패 시 `다시 시도` 버튼, `ChannelGrouping` `remember`, WebView 메인 프레임 오류 안내(빈 화면 방지)
+- `.github/workflows/channel-health.yml`은 푸시하지 않고 `drafts/korea-live-tv-channel-health.yml`에 보완본 — 반영은 까비/주민균 측(웹 편집기 또는 `workflows` 권한 토큰)
+
+### Acceptance Criteria
+- [x] `assembleRelease` 성공 — R8 minify+shrink, 서명 키 없으면 unsigned(2,470,828B), 처음부터 전체 빌드 2m14s
+- [x] 고정 키 서명 경로 검증 — 테스트 키스토어로 `-PkkabiSigning*` 빌드 → `apksigner verify` v1+v2 서명 확인
+- [x] R8 산출물에서 앱 클래스·Media3(ExoPlayer/HlsMediaSource)·Compose runtime 유지, `Missing class` 경고 0건
+- [x] `versionName 0.3.1`(로컬)·`versionCode` = `GITHUB_RUN_NUMBER` 규칙 유지
+- [x] 권한 `INTERNET` 단독 유지(디버그·릴리스 APK 모두), `ACCESS_NETWORK_STATE` 없음
+- [x] 단위 테스트 54/54 통과, `lintDebug` 0 errors·13 warnings, `lintVitalRelease` 통과
+- [x] CI summary 보완본 `drafts/korea-live-tv-channel-health.yml` — 실제 `health.json`·실패 케이스·파일 없음 케이스로 스크립트 검증
+- [x] `AI/CURRENT_TASK.md`·`AI/CHANGELOG.md`·`AI/ARCHITECTURE.md`·`AI/TECHNICAL.md` 갱신
+- [ ] PR #3 검수·병합 — 까비
+- [ ] 실기기 E2E(설치·채널 3개 이상 재생·10회 전환 RAM) — 까비(에뮬레이터·기기 필요)
+
+### 구현 요약 (까바, 2026-12-17)
+
+| 항목 | 결정 |
+| --- | --- |
+| 버전 규칙 | `versionName = 0.3.<GITHUB_RUN_NUMBER>`(+ 재실행 시 `.<attempt>`), `versionCode = run number` — `AI/ARCHITECTURE.md` §2 규칙 그대로 |
+| release 축소 | `isMinifyEnabled = true`·`isShrinkResources = true` 기본. 크기 9.21MB → **2.47MB**(약 73% 감소) |
+| R8 안전장치 | 앱 코드는 이름 보존(`-keep class com.kkabi.korealivetv.**`), Media3 public/protected·Compose runtime·WebView 클라이언트·`org.json` keep, `keepattributes`(Signature/Annotations/LineNumberTable). 리플렉션 사용 0건(`Class.forName`·`getDeclared*`·Gson/Moshi/직렬화 없음) 확인 |
+| 서명 | 고정 키(`-PkkabiSigning*`/환경변수)가 있으면 debug·release 모두 그 키. 없으면 release는 **unsigned**(실수로 debug 키 릴리스가 나가지 않게), `-PkkabiReleaseDebugSign=true`일 때만 debug 키 |
+| 비상 스위치 | `-PkkabiReleaseMinify=false` — R8 없이 release 빌드(문제 생길 때 즉시 대체) |
+| 응답 상한 | `UrlConnectionTextFetcher.readLimited()` + `ChannelRepository.MAX_RESPONSE_CHARS = 256 * 1024`. 초과 시 `RemoteFailureKind.TOO_LARGE` → 내장 사본 폴백("받은 목록이 너무 큼") |
+| 재시도 | `ChannelListErrorScreen(message, onRetry)` — 첫 로딩 완전 실패 화면에 `다시 시도` 버튼(`viewModel.refresh()`) |
+| 리컴포지션 | `remember(state.channels) { ChannelGrouping.byCategory(state.channels) }` |
+| WebView 오류 | `onReceivedError`/`onReceivedHttpError`의 **메인 프레임만** `onError`로 전달 → `PlayerActivity`가 로딩을 멈추고 토스트·상태줄 1회 안내(하위 리소스 실패는 무시) |
+| CI summary | `drafts/korea-live-tv-channel-health.yml` — `$GITHUB_STEP_SUMMARY` 표(요약·실패 채널·전체 접기), `::warning::` 어노테이션, `health.txt/json` 아티팩트, 수동 `strict` 입력. 실패해도 워크플로는 성공(기존 정책 유지) |
+
+파일: 수정 `app/build.gradle.kts`·`app/proguard-rules.pro`·`data/ChannelRepository.kt`·`ui/ChannelListScreen.kt`·`player/PlayerActivity.kt`·`player/WebPlayerHost.kt`·`res/values/strings.xml`·`test/.../ChannelRepositoryTest.kt` · 추가 `drafts/korea-live-tv-channel-health.yml`
+
+### Test Result (2026-12-17 22:18 KST · 로컬 빌드)
+
+환경: Temurin JDK 17.0.21.1 · Gradle 8.9(wrapper) · AGP 8.7.3 · Kotlin 2.0.21 · Android SDK 35 / build-tools 35.0.0 · 램 3.9GB(에뮬레이터·기기 없음)
+
+| 검증 | 결과 |
+| --- | --- |
+| `./gradlew testDebugUnitTest` | **BUILD SUCCESSFUL · 54/54 통과**(실패·건너뜀 0) — 기존 49 + `ChannelRepositoryTest` 5(상한 초과 폴백·상한 이하 그대로 읽기·초과 예외·상한 상수 256K·assets가 상한보다 작음) |
+| `./gradlew assembleDebug` | **성공** — `app-debug.apk` **12,914,712B** · `versionName 0.3.1`(versionCode 1) · `INTERNET`만 |
+| `./gradlew assembleRelease`(기본: R8 켜짐, 키 없음) | **성공(clean + `--no-build-cache` 전체 실행 2m14s)** — `app-release-unsigned.apk` **2,470,828B(2.36MiB)** · `versionName 0.3.1` · `INTERNET`만 · `assets/channels.json` 포함 |
+| `assembleRelease -PkkabiReleaseMinify=false` | 성공 — 9,205,642B(축소 없음) → R8로 **73% 감소** 확인 |
+| 고정 키 서명 | 테스트 키스토어(`/workspace/tmp`, 빌드 후 삭제) + `-PkkabiSigning*` → `apksigner verify` **v1+v2 서명**, CN=`korea-live-tv fixed signing test` 확인 |
+| `assembleRelease -PkkabiReleaseDebugSign=true` | 성공 — `app-release.apk` **2,479,020B**, Android Debug 인증서로 서명(기기 설치용, `downloads/korea-live-tv_v0.3.1-release-ui-test-debugsigned.apk`) |
+| R8 산출물 | `dexdump` — `MainActivity`·`data/*`·`ui/*`·`player/*`·`androidx.media3.exoplayer.ExoPlayer`·`HlsMediaSource`·`androidx.compose.runtime.Composer` 유지. `mapping.txt` 28MB 생성. **`Missing class` 경고 0건**(데몬 로그 grep) |
+| `./gradlew lintDebug` | **0 errors · 13 warnings**(GradleDependency 8 · DiscouragedApi 2 · LockedOrientationActivity 1 · DataExtractionRules 1 · Overdraw 1) |
+| `./gradlew lintVitalRelease` | 성공(44s) — release 필수 lint 통과 |
+| CI summary 스크립트 | 로컬 `check_channels.py --json` 실측(8개·정상 6·로그인필요 2)으로 요약 표 생성, 실패 채널/`health.json` 없음 케이스까지 3가지 실행 확인. `drafts/*.yml` YAML 파싱 OK |
+
+**환경 메모(중요)**: 기본 설정(`-Xmx2g`, parallel)으로 `assembleRelease`를 돌리면 Gradle 데몬이 **native OOM**으로 죽는다(`hs_err_pid*.log`, CodeHeap 확장 실패). 아래 조합으로는 전체 clean 빌드가 통과한다:
+
+```bash
+./gradlew --no-parallel --max-workers=1 -Dkotlin.compiler.execution.strategy=in-process \
+  -Dorg.gradle.jvmargs="-Xmx1100m -XX:MaxMetaspaceSize=448m -XX:ReservedCodeCacheSize=192m -XX:TieredStopAtLevel=1 -XX:+UseSerialGC" \
+  clean :app:assembleRelease
+```
+
+- **미실시(환경 한계)**: 실기기/에뮬레이터가 없어 (1) R8 릴리스 APK의 실제 실행·재생, (2) `다시 시도` 버튼·WebView 오류 토스트 화면, (3) 채널 10회 전환 RAM 측정은 확인하지 못했다 → 까비 E2E.
+- R8은 리플렉션을 쓰지 않는 이 앱에서도 라이브러리 이름 변경 가능성이 있어, 기기 확인에서 문제가 나오면 `-PkkabiReleaseMinify=false`로 즉시 비축소 릴리스를 만들 수 있게 해 두었다.
+
+### Final Result
+- 구현·자체 검증 완료. 커밋 **`9112113`**(13 files, +565/−21) → 브랜치 `feat/stage3-release-prep` 푸시 성공.
+- **PR #3 제출**: https://github.com/narcionv-dev/korea-live-tv/pull/3 — `OPEN`·`MERGEABLE`·`mergeStateStatus CLEAN`, **merge 하지 않음**(검수·병합은 까비 몫).
+- CI: 이 PR에는 `channels/**`·`scripts/check_channels.py` 변경이 없어 `channel-health`가 실행되지 않았다(체크 없음). 대신 로컬 `python3 scripts/check_channels.py` → **8개 · 정상 6 · 점검 0 · 로그인필요 2**(2026-12-17 22:01 KST).
+- 기기 확인용 산출물: `downloads/korea-live-tv_v0.3.1-release-ui-test-debugsigned.apk`(2,479,020B · sha256 `b83282887915451a102b407c69615e510f459e1370f00cae7bfa0604a392d981` · Android Debug 키 · R8 적용된 릴리스) · `downloads/korea-live-tv_v0.3.1-debug.apk`(12,914,712B · sha256 `754b9272aa64918cea656233e47f07a388912c8164e3ede617d4b00cbd3f5303`).
+- 릴리스 준비 상태: `assembleRelease`가 R8·lintVital 포함 통과하고, 고정 키가 들어오면 그 키로 서명된 릴리스 APK가 나온다. 까비는 `main` 병합 후 `-PkkabiSigning*`(또는 환경변수)로 최종 APK 1회 빌드·전달하면 된다.
+- CI summary는 `drafts/korea-live-tv-channel-health.yml`에 있어 PR 본문에 반영 방법을 적었다 — `.github/workflows/` 푸시는 GitHub App `workflows` 권한이 없어 403.
+- 미완: 까비 검수·병합, 실기기 E2E(R8 릴리스 APK 설치·채널 3개 이상 재생·`다시 시도`·WebView 오류 안내·10회 전환 RAM).
+
+---
+
 ## Task (2026-12-17, 2단계) — **원격 channels.json · 비동기 로딩·새로고침 · 검수 개선 4건 · 상태 뱃지** (완료 · 검수·병합 · debug APK)
 담당 **까바(@narcion-spec)** · 기준 `main` `dee301d` · 브랜치 `feat/stage2-remote-catalog-and-hardening` · `main` 직접 푸시 없이 PR 제출
 

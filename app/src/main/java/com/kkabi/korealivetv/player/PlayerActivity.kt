@@ -51,6 +51,9 @@ class PlayerActivity : ComponentActivity() {
     /** 폴백 토스트를 한 번만 띄우기 위한 표시. */
     private var fallbackAnnounced = false
 
+    /** 웹 페이지 열기 실패 안내를 한 번만 띄우기 위한 표시. */
+    private var webErrorAnnounced = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -135,6 +138,7 @@ class PlayerActivity : ComponentActivity() {
             onProgress = { percent -> showLoading(percent < 100) },
             onPageFinished = { showLoading(false) },
             onFullscreenChanged = { shown -> onWebFullscreenChanged(shown) },
+            onError = { reason -> announceWebError(reason) },
         ).also { web = it }
         host.load(url)
     }
@@ -175,6 +179,18 @@ class PlayerActivity : ComponentActivity() {
             ).show()
         }
         startWeb(fallbackUrl)
+    }
+
+    /** 웹 페이지를 열지 못했을 때는 로딩을 멈추고 한 번만 알린다(빈 화면 방지). */
+    private fun announceWebError(reason: String) {
+        if (isDestroyed || isFinishing) return
+        if (webErrorAnnounced) return
+        webErrorAnnounced = true
+        showLoading(false)
+        statusText.text = getString(R.string.player_web_error)
+        statusText.visibility = View.VISIBLE
+        Toast.makeText(this, getString(R.string.player_web_error) + "\n(" + reason + ")", Toast.LENGTH_LONG)
+            .show()
     }
 
     // ---------------------------------------------------------------- 화면·뒤로가기

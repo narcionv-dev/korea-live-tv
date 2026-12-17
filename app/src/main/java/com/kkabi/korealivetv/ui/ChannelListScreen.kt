@@ -18,6 +18,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
@@ -27,6 +29,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -86,7 +89,11 @@ fun ChannelListScreen(
     modifier: Modifier = Modifier,
 ) {
     if (state.isFatalError) {
-        ChannelListErrorScreen(message = state.errorMessage.orEmpty(), modifier = modifier)
+        ChannelListErrorScreen(
+            message = state.errorMessage.orEmpty(),
+            onRetry = onRefresh,
+            modifier = modifier,
+        )
         return
     }
 
@@ -108,6 +115,8 @@ fun ChannelListScreen(
                 return@PullToRefreshBox
             }
 
+            val categories = remember(state.channels) { ChannelGrouping.byCategory(state.channels) }
+
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
@@ -125,7 +134,7 @@ fun ChannelListScreen(
                     )
                 }
 
-                ChannelGrouping.byCategory(state.channels).forEach { category ->
+                categories.forEach { category ->
                     item(key = "category-${category.name}") {
                         CategoryHeader(name = category.name, count = category.channels.size)
                     }
@@ -362,9 +371,13 @@ private fun StatusDot(status: ChannelStatus) {
     )
 }
 
-/** 원격·내장 `channels.json`을 모두 읽지 못했을 때 보여 주는 화면. */
+/** 원격·내장 `channels.json`을 모두 읽지 못했을 때 보여 주는 화면. `다시 시도`도 여기서 받는다. */
 @Composable
-fun ChannelListErrorScreen(message: String, modifier: Modifier = Modifier) {
+fun ChannelListErrorScreen(
+    message: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -390,5 +403,19 @@ fun ChannelListErrorScreen(message: String, modifier: Modifier = Modifier) {
             color = KoreaLiveTvColors.StatusCheck,
             fontSize = 12.sp,
         )
+        Spacer(modifier = Modifier.height(20.dp))
+        Button(
+            onClick = onRetry,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = KoreaLiveTvColors.Accent,
+                contentColor = KoreaLiveTvColors.Background,
+            ),
+        ) {
+            Text(
+                text = stringResource(R.string.list_error_retry),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
     }
 }

@@ -1,0 +1,148 @@
+# korea-live-tv 채널 헬스체크 — 3단계 보완본 (draft)
+#
+# 이 파일은 `.github/workflows/channel-health.yml`의 **보완본**입니다.
+# Pickle의 GitHub App 토큰에는 `workflows` 쓰기 권한이 없어 이 경로(`.github/workflows/`)로 푸시하면 403이 납니다.
+# 그래서 저장소 안 `drafts/`에 두고 PR 본문에 포함했습니다. 반영 방법(둘 중 하나):
+#   1) GitHub 웹 편집기에서 `.github/workflows/channel-health.yml` 내용을 이 파일로 교체한다(사용자 세션).
+#   2) `workflows` 권한이 있는 토큰으로 `git mv drafts/korea-live-tv-channel-health.yml .github/workflows/channel-health.yml`.
+#
+# 기존 워크플로와 비교한 보완점
+#   - 실패 채널 요약을 `$GITHUB_STEP_SUMMARY`(Actions 실행 화면 상단)에 Markdown 표로 남긴다.
+#   - 실패 채널을 `::warning::` 어노테이션으로도 표시한다(PR Checks 화면에서 바로 보임).
+#   - `health.txt`·`health.json`을 아티팩트로 보관한다(AI/TECHNICAL.md §4에는 적혀 있었지만 실제 워크플로에는 없었다).
+#   - 정책 유지: 실패 채널이 있어도 워크플로는 실패시키지 않는다(방송사 일시 오류). 수동 실행에서는 `strict` 입력으로 실패 처리 가능.
+
+name: channel-health
+
+# 채널 헬스체크 — push/PR + 매일 08:00 KST(23:00 UTC) + 수동 실행
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'channels/**'
+      - 'scripts/check_channels.py'
+      - '.github/workflows/channel-health.yml'
+  pull_request:
+    paths:
+      - 'channels/**'
+      - 'scripts/check_channels.py'
+  schedule:
+    - cron: '0 23 * * *'
+  workflow_dispatch:
+    inputs:
+      strict:
+        description: '실패 채널이 있으면 워크플로도 실패 처리(수동 점검용)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 채널 헬스체크
+        id: check
+        run: |
+          set -o pipefail
+          python3 scripts/check_channels.py | tee health.txt
+          python3 scripts/check_channels.py --json > health.json
+
+      - name: 실패 채널 요약 (Actions summary)
+        id: summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib
+
+          path = pathlib.Path("health.json")
+          out = []
+          failed = []
+
+          if not path.is_file():
+              out += [
+                  "## ⚠️ 채널 헬스체크 결과 없음",
+                  "",
+                  "`scripts/check_channels.py --json`이 결과 파일을 만들지 못했습니다. 위 단계 로그를 확인하세요.",
+                  "",
+              ]
+          else:
+              data = json.loads(path.read_text(encoding="utf-8"))
+              results = data.get("results", [])
+              counts = data.get("summary", {})
+              ok = counts.get("ok", 0)
+              check = counts.get("check", 0)
+              login = counts.get("login_required", 0)
+              failed = [r for r in results if r.get("status") == "check"]
+
+              out += [
+                  "## 📺 채널 헬스체크",
+                  "",
+                  f"기준 시각 `{data.get('checked_at', '')}` · 총 **{len(results)}**개 "
+                  f"· ✅ 정상 **{ok}** · ⚠️ 점검 **{check}** · 🔒 로그인필요 **{login}**",
+                  "",
+              ]
+
+              if failed:
+                  out += [
+                      f"> ⚠️ 점검이 필요한 채널 **{len(failed)}개** — 방송사 사정으로 일시 오류가 잦아 워크플로는 실패 처리하지 않습니다.",
+                      "",
+                      "| 채널 | 방식 | 결과 |",
+                      "| --- | --- | --- |",
+                  ]
+                  for r in failed:
+                      out.append(
+                          f"| {r.get('name')} (`{r.get('id')}`) | {r.get('mode')} | {r.get('detail', '')} |"
+                      )
+                  out.append("")
+                  for r in failed:
+                      title = f"채널 점검 필요: {r.get('name')}({r.get('id')})"
+                      print(f"::warning title={title}::{r.get('detail', '')}")
+              else:
+                  out += ["모든 채널이 응답했습니다.", ""]
+
+              icon = {"ok": "✅ 정상", "check": "⚠️ 점검", "login_required": "🔒 로그인필요"}
+              out += [
+                  "<details><summary>전체 채널 보기</summary>",
+                  "",
+                  "| 채널 | 방식 | 상태 | 결과 |",
+                  "| --- | --- | --- | --- |",
+              ]
+              for r in results:
+                  status = icon.get(r.get("status"), r.get("status"))
+                  out.append(
+                      f"| {r.get('name')} (`{r.get('id')}`) | {r.get('mode')} | {status} | {r.get('detail', '')} |"
+                  )
+              out += ["", "</details>", ""]
+
+          text = "\n".join(out) + "\n"
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fp:
+              fp.write(text)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fp:
+              fp.write(f"failed={len(failed)}\n")
+          print(text)
+          PY
+
+      - name: 결과 파일 보관
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: channel-health
+          path: |
+            health.txt
+            health.json
+          if-no-files-found: warn
+
+      - name: 실패 채널로 워크플로 실패 처리 (수동 strict 실행만)
+        if: always() && inputs.strict && steps.summary.outputs.failed != '0'
+        run: |
+          echo "실패 채널 ${{ steps.summary.outputs.failed }}개 (strict 실행)"
+          exit 1
