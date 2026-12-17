@@ -2,6 +2,19 @@
 
 최신이 위. 형식: `## [단계] 날짜 — 요약` / 담당 / 변경 / 검증
 
+## [0.2.1] 2026-12-17 — 1단계 검수·병합 · debug APK
+담당 **까비(@narcionv-dev)**
+
+### 변경
+- PR #1(`feat/stage1-android-skeleton`) 검수 통과 → `main` 병합. merge commit `89c9f66e31b8c436a180f3fade95b11a03552058`(merge commit 방식, 브랜치 유지)
+- `AI/CURRENT_TASK.md`에 검수 결과·비차단 개선 후보 기재
+
+### 검증(병합 후 `main` 89c9f66 재빌드)
+- 단위 테스트 29/29 · `lintDebug` 0 errors·12 warnings · `assembleDebug` 성공
+- APK `app-debug.apk` 12,877,795B(12.28MiB) · versionName `0.1.1`(versionCode 1) · 권한 `INTERNET`만 · assets 8채널 원본과 동일 · Android Debug 키 서명(고정 키는 3단계)
+- 전달본 `downloads/korea-live-tv_v0.1.1-debug.apk`(sha256 `4ded0047…b641627`)
+- 실기기/에뮬레이터 E2E·RAM 측정은 미실시(환경에 기기·emulator·`/dev/kvm` 없음) → 2단계
+
 ## [0.2.0] 2026-12-17 — 1단계 Android 골격 · 채널 목록 · WebView+Media3 재생 · 가로/전체화면
 담당 **까바(@narcion-spec)** · 브랜치 `feat/stage1-android-skeleton`
 

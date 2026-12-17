@@ -4,7 +4,7 @@
 
 ---
 
-## Task (2026-12-17, 1단계) — **Android 골격 · WebView+Media3 · 가로/전체화면 · 채널 목록** (구현 완료 · 검수 대기)
+## Task (2026-12-17, 1단계) — **Android 골격 · WebView+Media3 · 가로/전체화면 · 채널 목록** (완료 · 검수·병합 · debug APK)
 담당 **까바(@narcion-spec)** · 기준 `main`(0단계 커밋) · 브랜치 `feat/stage1-android-skeleton` · `main` 직접 푸시 없이 PR 제출
 
 ### Goal
@@ -23,7 +23,7 @@
 
 ### Acceptance Criteria
 - [x] `assembleDebug` 성공 — APK `app/build/outputs/apk/debug/app-debug.apk` (앱 실행 시 8개 목록 표시는 에뮬레이터 확인 대기)
-- [ ] 국회방송 선택 → `STATE_READY` 도달 → 영상 재생 — **구현 완료, 기기 확인 대기(까비 E2E)**
+- [ ] 국회방송 선택 → `STATE_READY` 도달 → 영상 재생 — **구현 완료, 스트림 체인 HTTP 200 확인, 기기 확인 대기(까비 E2E)**
 - [ ] KBS1/KBS2/MBC/EBS/YTN/연합뉴스TV 선택 → WebView 페이지 로드, 재생 가능 — **구현 완료, 기기 확인 대기(까비 E2E)**
 - [ ] HLS 주소를 일부러 틀리게 했을 때 `fallbackUrl`(webcast.go.kr)로 자동 전환 — **로직 단위테스트 통과(`FallbackGuardTest`), 기기 확인 대기**
 - [ ] 재생 화면 가로 고정·전체화면 토글 동작, 목록 복귀 시 플레이어 해제 — **구현 완료(매니페스트+코드), 기기 확인 대기**
@@ -63,8 +63,29 @@
 - **미실시(환경 한계)**: 에뮬레이터·시스템 이미지가 없어 앱 실행 화면, 국회방송 `STATE_READY`, WebView 페이지 로드, 전체화면 토글, 채널 10회 전환 `dumpsys meminfo` 측정은 하지 못했다. → 까비 E2E(2단계)에서 확인 필요
 - 메모리 누수 코드 점검: ExoPlayer는 `onDestroy`에서 `release()`(+핸들러 콜백 제거, PlayerView 분리), WebView는 `destroy()`(커스텀 뷰 해제 → 부모 분리 → `about:blank` → `destroy()`), 정적 참조 없음, 채널 전환은 액티비티 재생성이므로 이전 인스턴스가 모두 정리된다.
 
+### 검수 결과 (까비, 2026-12-17 20:24 KST · 병합 후 `main` 89c9f66 재빌드)
+
+검수 환경: Temurin JDK 17.0.21.1 · Android SDK 35 / build-tools 35.0.0 · Gradle 8.9(wrapper) · 에뮬레이터·기기 없음(`adb devices` 빈 목록, system-image·`/dev/kvm` 없음)
+
+| 항목 | 결과 |
+| --- | --- |
+| 문서 정합성 | `MASTER.md`·`ARCHITECTURE.md`(1단계 완료 기준)·`CHANNELS.md`·`TECHNICAL.md`·`README.md`와 일치. `CHANGELOG.md` 1단계 항목 존재 |
+| 권한 | APK `aapt2 dump permissions` → `INTERNET` + 자동생성 `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`(signature)만. 병합 매니페스트에서 `ACCESS_NETWORK_STATE` 제거 확인 |
+| 비밀·불법 소스 | 키스토어·토큰·비밀번호 하드코딩 0건(서명 값은 `-PkkabiSigning*`/환경변수 전용), URL 전부 방송사 공식 페이지·공식 YouTube 라이브·`m.webcast.go.kr` HLS(테스트 픽스처 `example.*` 제외) |
+| WebView 보안 | `addJavascriptInterface` 없음(JS 브리지 없음). JS·DOM storage·자동재생·쿠키만 허용. `destroy()`에서 커스텀 뷰 해제 → 부모 분리 → stopLoading → about:blank → removeAllViews → destroy, 쿠키 flush |
+| 플레이어 수명주기 | `onDestroy`에서 핸들러 콜백 제거 → PlayerView 분리 → stop/clearMediaItems/release. `onStop` pause. 채널 전환은 액티비티 재생성이라 이전 인스턴스가 모두 정리됨. 코루틴 미사용 |
+| 단위 테스트 | **29/29 통과**(실패·건너뜀 0) |
+| lint | **0 errors · 12 warnings** |
+| 빌드 | `assembleDebug` 성공 — `app/build/outputs/apk/debug/app-debug.apk` **12,877,795B(12.28MiB)**, versionName `0.1.1`(versionCode 1), 앱 assets 8채널이 `channels/channels.json`과 동일 |
+| 스트림(검수 시점 재확인) | `check_channels.py` 8개 · 정상 6 · 점검 0 · 로그인필요 2 / 국회방송 master 200 → variant 200 → init 200(1,114B) → segment 200(264,447B `video/mp4`) |
+| 실기기 E2E | **미실시** — 에뮬레이터·기기 부재. 앱 실행 화면·`STATE_READY`·WebView 재생·전체화면·10회 전환 RAM 측정은 2단계 과제 |
+
+비차단 개선 후보(2단계): HLS `onStop` pause 후 `onResume` 자동 재개 없음 / `MIXED_CONTENT_COMPATIBILITY_MODE`·`allowFileAccess` 하드닝 / assets 동기 파싱은 원격 JSON 도입 시 백그라운드로 / `CHANGELOG` `[0.2.0]`과 APK `versionName 0.1.1` 표기 차이.
+
 ### Final Result
 - 구현·자체 검증 완료. 브랜치 `feat/stage1-android-skeleton`에 커밋 완료(36 files, +2496/−28).
+- **검수 통과 → PR #1 병합 완료**: `main` merge commit **`89c9f66e31b8c436a180f3fade95b11a03552058`**(2026-12-17 20:24 KST, merge commit 방식). 브랜치 유지.
+- 병합 후 `main`에서 재빌드한 debug APK를 `downloads/korea-live-tv_v0.1.1-debug.apk`로 전달(sha256 `4ded0047…b641627`, Android Debug 키 서명 — 고정 키는 3단계).
 - **푸시 차단(예상된 상태)**: `git push -u origin feat/stage1-android-skeleton` → `403` / `remote: Permission to narcionv-dev/korea-live-tv.git denied to narcion-spec`. 연결 계정 권한: `pull: true, push: false`(읽기 전용). 즉 `@narcion-spec` 초대가 아직 수락되지 않았거나 수락됐어도 `read` 역할이다.
 - 필요: 까비가 `@narcion-spec`의 저장소 Access를 **Write**로 승격(초대 수락 선행). 그 뒤 같은 명령으로 푸시하고 `main` 대상 PR을 올리면 된다.
 - 전달용 백업: `handoffs/📺-korea-live-tv-1단계-android-골격-구현/stage1-android-skeleton.bundle`(커밋 전체)·`0001-1-Android-WebView-Media3.patch`(binary 포함).
