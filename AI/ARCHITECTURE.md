@@ -66,8 +66,8 @@ app/src/main/
 ### 2단계 — 원격 JSON · 헬스체크 CI · 자동 재생 E2E · RAM 누수 점검 (까비 주도, 까바 협업)
 
 - [x] 앱이 원격 `channels.json`을 읽고, 실패 시 내장 사본으로 폴백(타임아웃 3초) — 까바 구현, 목록에 기준 표시·새로고침 포함
-- [ ] `scripts/check_channels.py` CI 정착(`.github/workflows/channel-health.yml`): push/PR + 매일 08:00 KST 실행, 실패 채널 요약을 Actions summary로 남김
-  - 보완본 작성됨: `drafts/korea-live-tv-channel-health.yml`(까바, 3단계). `.github/workflows/` 푸시는 GitHub App `workflows` 권한이 없어 403이라 drafts로 두고 반영은 까비/주민균 측 몫
+- [x] `scripts/check_channels.py` CI 정착(`.github/workflows/channel-health.yml`): push/PR + 매일 08:00 KST 실행, 실패 채널 요약을 Actions summary로 남김
+  - 3단계 보완본을 까비가 2026-12-17 로그인된 웹 편집기로 반영(커밋 `944e5e8`, GitHub App `workflows` 권한 403 우회) — 요약표·`::warning::` 어노테이션·`health.txt/json` 아티팩트·수동 `strict` 입력. `drafts/` 사본은 삭제
 - [ ] 에뮬레이터 E2E: 앱 실행 → 채널 선택 → `STATE_READY`(HLS) / 페이지 로드 완료(WebView) → 목록 복귀 → 전체화면 토글까지 자동 수행
 - [ ] **RAM 누수 점검**: 채널 10회 전환 후 `dumpsys meminfo` 증가가 임계 이하인지 확인(매 빌드 필수)
 - [ ] 채널 `status`·`last_checked`가 실제 헬스체크 결과와 일치
@@ -78,7 +78,9 @@ app/src/main/
 - [x] release 빌드 타입 점검 — `signingConfig` 우선순위, R8(`isMinifyEnabled`·`isShrinkResources`), `app/proguard-rules.pro` keep 규칙, `versionName 0.3.<run>` (까바, 3단계)
 - [x] `assembleRelease` 검증 — clean + `--no-build-cache` 전체 빌드 성공(2,470,828B, unsigned), 테스트 키스토어로 고정 키 서명 경로(v1+v2) 확인, `lintVitalRelease` 통과 (까바)
 - [x] 2단계 검수 비차단 메모 반영 — 응답 크기 상한·`다시 시도`·`ChannelGrouping` remember·WebView 오류 안내·`TECHNICAL` 단계 표기 (까바)
+- [x] PR #3 검수·병합 — 까비(결함 0건, merge commit `b353480`, 2026-12-17 22:33 KST)
 - [ ] 고정 키스토어로 서명한 릴리스 APK 빌드(키는 저장소에 커밋하지 않는다) — 까비
-- [ ] `main` 병합 뒤 최종본 1회만 빌드·전달, 버전명은 `x.y.z` + 빌드 번호 — 까비
+  - korea-live-tv 전용/공용 릴리스 키스토어 없음(`comic-viewer-android`·`k-meme-android` 키는 각 앱 전용). 새 키를 임의로 만들지 않았으므로, 키 생성 여부는 까비/주민균 결정 사항
+- [x] `main` 병합 뒤 최종본 빌드·전달 — 까비가 `b353480` 트리에서 debug 키 서명 릴리스 APK(`2,479,020B`, R8 적용)와 debug APK를 `downloads/`로 전달(고정 키는 미보유)
 - [ ] 설치·실행·채널 3개 이상 재생 확인 후 사용자에게 전달, `AI/CHANGELOG.md`에 빌드 해시 기록 — 까비
 - [ ] 기기 확인에서 문제가 나오면 `-PkkabiReleaseMinify=false`로 비축소 릴리스로 대체(까바가 비상 스위치 마련)

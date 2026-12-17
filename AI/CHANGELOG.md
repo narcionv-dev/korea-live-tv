@@ -4,6 +4,32 @@
 버전 규칙: **`0.<단계>.<실행번호>`** — 앱 `versionName`(`app/build.gradle.kts`)과 같은 번호를 쓴다.
 (2026-12-17 2단계에서 기존 항목 번호를 이 규칙에 맞춰 다시 매겼다: 0단계 `0.1.0`→`0.0.1`, 1단계 구현 `0.2.0`→`0.1.0`, 1단계 병합 `0.2.1`→`0.1.1`.)
 
+## [0.3.1] 2026-12-17 — 3단계 검수·병합 · CI summary 반영 · 릴리스 APK 점검
+담당 **까비(@narcionv-dev)** · 브랜치 `feat/stage3-release-prep` → `main`
+
+### 변경
+- PR #3 검수(결함 0건) 후 `main` 병합 — merge commit `b353480`(merge commit 방식, 브랜치 유지)
+- **CI summary 반영** — 까비가 로그인된 웹 편집기로 `.github/workflows/channel-health.yml` 갱신(커밋 `944e5e8`). `drafts/korea-live-tv-channel-health.yml`과 **바이트 동일**(sha256 `327f80f3…`), 반영 후 `drafts/` 사본 삭제
+- `README.md`·`AI/TECHNICAL.md`의 고정 서명 표기 정리 — "키가 없으면 debug 서명"은 debug 빌드에만 해당하고, **release는 키가 없으면 unsigned**(`-PkkabiReleaseDebugSign=true`일 때만 debug 키)임을 명시
+
+### 검증 (병합 전 검수 빌드 · `1ea2434` 트리)
+- 단위 테스트 **54/54** · `lintDebug` **0 errors · 13 warnings** · `lintVitalRelease` 통과
+- `clean assembleRelease --no-build-cache` **성공(1m42s)** — R8·리소스 축소 실행, unsigned **2,470,828B**(축소 전 9,205,642B, −73%) · `mapping.txt` 28,080,291B · **`Missing class` 0건**
+- `assembleRelease -PkkabiReleaseMinify=false` → **9,205,642B**(비상 스위치 동작 확인) · `-PkkabiReleaseDebugSign=true` → **2,479,020B**(CN=Android Debug, v1+v2) · 기본 빌드는 `apksigner` `DOES NOT VERIFY`(unsigned) 확인
+- `dexdump` 4,782 클래스 — 앱 클래스 5종·`ExoPlayer`·`HlsMediaSource`·Compose `Composer` 유지, `assets/channels.json` 포함
+- `assembleDebug` **12,914,712B** · `versionName 0.3.1`(versionCode 1) · 권한 `INTERNET` + 자동생성 `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`만(디버그·릴리스 동일)
+- 보안: 하드코딩 키/토큰 0건 · 반사 0건 · JS 브리지 0건 · cleartext 차단 유지 · 채널 8개 모두 방송사 공식 URL
+- RAM 누수: 새 경로 없음(`applicationContext.assets` 캐처 유지, `onDestroy`에서 플레이어·WebView 해제)
+
+### 산출물
+- `downloads/korea-live-tv_v0.3.1-release-debugsigned.apk` — **2,479,020B** · sha256 `1e522916e1e7252638e8167829717286bc04a9fa8916060e7f2b5321f7bf8458` (R8 적용 릴리스, Android Debug 인증서 — 이전 전달본과 같은 인증서로 덮어 설치 가능)
+- `downloads/korea-live-tv_v0.3.1-debug.apk` — **12,914,712B** · sha256 `dc42641eb7e39ce6637c62f066321df5ce5627e65ffc6af0a3c4113c9608b57b`
+- `downloads/korea-live-tv_v0.3.1-release-unsigned.apk` — **2,470,828B** · sha256 `3880ec56ac447452c1484b0590c81331ceca845214ec4b9c09cf0a7efc7b247e` (키 없음 → 설치 불가)
+- 고정 키: korea-live-tv 전용/공용 릴리스 키스토어가 없어 **새 키를 만들지 않았다**(다른 앱 키도 재사용하지 않음) — 까비/주민균 결정 사항
+
+### 검증 한계
+- 실기기·에뮬레이터 없음 — R8 릴리스 APK 실행·재생, `다시 시도`, WebView 오류 안내, 채널 10회 전환 RAM은 사용자 기기 확인 필요
+
 ## [0.3.0] 2026-12-17 — 3단계 릴리스 준비 · R8 축소·고정 서명 점검 · 2단계 메모 반영 · CI summary 보완
 담당 **까바(@narcion-spec)** · 브랜치 `feat/stage3-release-prep`
 

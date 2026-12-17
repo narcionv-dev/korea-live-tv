@@ -35,7 +35,7 @@
 | Media3 | 1.4.1 (`media3-exoplayer`·`media3-exoplayer-hls`·`media3-ui`) |
 | 메모리 설정 | `org.gradle.jvmargs=-Xmx2g` (4GB 환경에서도 빌드되게), Kotlin 데몬 `-Xmx1g` |
 | 버전 | `versionCode` = `GITHUB_RUN_NUMBER`(로컬 1), `versionName` = `0.<단계>.<run>` (3단계: `0.3.<run>`) |
-| 고정 서명 | `-PkkabiSigningStoreFile`·`-PkkabiSigningStorePassword`·`-PkkabiSigningKeyAlias`(·`-PkkabiSigningKeyPassword`) 또는 같은 이름의 환경변수, 없으면 debug 서명 |
+| 고정 서명 | debug 빌드는 기본 debug 키 · release는 `-PkkabiSigningStoreFile`·`-PkkabiSigningStorePassword`·`-PkkabiSigningKeyAlias`(·`-PkkabiSigningKeyPassword`) 또는 같은 이름의 환경변수가 있을 때만 그 키 |
 | 릴리스 축소(R8) | `isMinifyEnabled`·`isShrinkResources` **기본 켜짐** · 규칙 `app/proguard-rules.pro` · 결과 2.47MB(축소 전 9.21MB) |
 | release 서명 | 고정 키 있으면 그 키 → 없으면 **unsigned**(기본) · `-PkkabiReleaseDebugSign=true`일 때만 debug 키 |
 | 비상 스위치 | `-PkkabiReleaseMinify=false` — R8 없이 release 빌드 |
@@ -110,7 +110,7 @@ python3 scripts/check_channels.py --no-deep       # hls variant 2차 확인 생�
 - 실패 채널이 있어도 **워크플로는 실패시키지 않는다**(방송사 사정으로 일시 오류가 잦다). `--strict`는 수동 점검용
 - 2026-12-17 첫 실행 성공: run `50031440483` (23초) — 채널 8개 · 정상 6 · 점검 0 · 로그인필요 2
 - 남은 일(2단계): Actions summary 표 출력·`--update` 자동 커밋은 까바 계정에서 워크플로를 편집해 추가한다(Pickle의 GitHub App은 `workflows` 권한이 없어 워크플로 파일을 쓸 수 없다)
-- **3단계 보완본**: `drafts/korea-live-tv-channel-health.yml`(까바) — `$GITHUB_STEP_SUMMARY` 요약표·실패 채널 표·전체 채널 접기, `::warning::` 어노테이션, `health.txt/json` 아티팩트, 수동 `strict` 입력. `.github/workflows/`로 푸시하면 403이므로 저장소 `drafts/`에 두고 반영은 까비/주민균 측(웹 편집기 또는 `workflows` 권한 토큰)이 한다
+- **3단계 보완본 반영 완료(2026-12-17)**: `drafts/korea-live-tv-channel-health.yml`(까바) — `$GITHUB_STEP_SUMMARY` 요약표·실패 채널 표·전체 채널 접기, `::warning::` 어노테이션, `health.txt/json` 아티팩트, 수동 `strict` 입력. GitHub App에 `workflows` 권한이 없어 푸시는 403이었고, 까비가 로그인된 웹 편집기로 `.github/workflows/channel-health.yml`을 갱신(커밋 `944e5e8`, `drafts/` 사본 삭제)
 
 ## 5. 검증 기준(2단계에서 확정)
 

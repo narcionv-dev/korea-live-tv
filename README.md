@@ -59,14 +59,18 @@ python3 scripts/check_channels.py --strict   # 하나라도 실패하면 종료�
 
 - **0단계 완료(까비)** — 저장소 개설, `AI OFFICE` 문서 체계, 초기 공식 무료 채널 8개(`channels/channels.json`), 헬스체크 스크립트·CI 골격. 헬스체크 8/8 정상.
 - **1단계 완료·병합(까바 구현 → 까비 검수, PR #1 / `89c9f66`)** — Gradle/Kotlin 골격(`com.kkabi.korealivetv`, `minSdk 26`·`compileSdk 35`), Compose 채널 목록(분류·상태 표시), Media3 HLS(국회방송) + WebView 재생, HLS 실패 시 `fallbackUrl` 자동 폴백, 가로 고정·전체화면 토글, 뒤로가기·해제 처리. debug APK `0.1.1` 전달.
-- **2단계 구현 완료·PR #2 검수 대기(까바)** — 원격 `channels.json`(3초 타임아웃, 실패 시 내장 사본 폴백) + 백그라운드 로딩·새로고침·기준 표시, HLS 자동 재개, WebView 파일 접근 차단, 상태 뱃지(`점검`·`🔒 로그인 후 재생`). 단위 테스트 49개 통과, lint 0 errors, debug APK `0.2.1`.
-- 남은 일: 까비 에뮬레이터 E2E(`STATE_READY`·전체화면·10회 전환 RAM), 헬스체크 CI 정착 → 3단계(고정 서명 APK 전달).
+- **2단계 완료·병합(까바 구현 → 까비 검수, PR #2 / `17251b8`)** — 원격 `channels.json`(3초 타임아웃, 실패 시 내장 사본 폴백) + 백그라운드 로딩·새로고침·기준 표시, HLS 자동 재개, WebView 파일 접근 차단, 상태 뱃지(`점검`·`🔒 로그인 후 재생`). 단위 테스트 49개 통과, lint 0 errors, debug APK `0.2.1`.
+- **3단계 완료·병합(까바 구현 → 까비 검수, PR #3 / `b353480`)** — release R8 축소·리소스 축소(9.21MB → 2.47MB)·Proguard keep 규칙, 서명 우선순위(고정 키 → `-PkkabiReleaseDebugSign=true`일 때 debug 키 → 없으면 unsigned), 응답 256K자 상한·`다시 시도`·WebView 메인 프레임 오류 안내. 단위 테스트 54개·lint 0 errors·`Missing class` 0건, 권한 `INTERNET` 단독.
+- **CI summary 반영** — `.github/workflows/channel-health.yml`에 요약표·`::warning::`·`health.txt/json` 아티팩트(까비 커밋 `944e5e8`).
+- 남은 일: 실기기 E2E(`STATE_READY`·전체화면·10회 전환 RAM), korea-live-tv 전용 고정 서명 키 생성 여부 결정(현재 debug 키 서명 릴리스 APK만 전달 가능).
 
 ### 빌드
 
 ```bash
 ./gradlew testDebugUnitTest assembleDebug   # 단위 테스트 + 디버그 APK
 # 산출물: app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease                    # R8 축소 릴리스(키 없으면 unsigned)
+./gradlew assembleRelease -PkkabiReleaseDebugSign=true   # 기기 확인용(Android Debug 키 서명)
 ```
 
-고정 서명으로 빌드하려면 `ANDROID_KEYSTORE_PATH`·`ANDROID_KEYSTORE_PASSWORD`·`ANDROID_KEY_ALIAS`(·`ANDROID_KEY_PASSWORD`) 환경변수나 `-PkkabiSigning*` 프로퍼티를 준다. 키가 없으면 debug 서명으로 빌드된다(키스토어는 커밋하지 않는다).
+고정 서명으로 빌드하려면 `ANDROID_KEYSTORE_PATH`·`ANDROID_KEYSTORE_PASSWORD`·`ANDROID_KEY_ALIAS`(·`ANDROID_KEY_PASSWORD`) 환경변수나 `-PkkabiSigning*` 프로퍼티를 준다. debug 빌드는 항상 debug 키로 서명되고, **release는 키가 없으면 unsigned**다(`-PkkabiReleaseDebugSign=true`일 때만 debug 키 — 키스토어는 커밋하지 않는다).
