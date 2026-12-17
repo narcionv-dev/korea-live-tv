@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-17T19:24:46+09:00",
+  "source": "노션 4자 합의 (까비·까바·키링·Muse) · 2026-12-17",
+  "policy": {
+    "official_only": true,
+    "note": "방송사 공식 무료 공개 라이브만 수록한다. 불법·비공식 중계, 녹화물 재배포, 우회 프록시는 넣지 않는다.",
+    "status_values": {
+      "ok": "정상(헬스체크 통과)",
+      "check": "점검 필요(응답 없음·오류)",
+      "login_required": "공식 페이지는 열리지만 시청에 로그인이 필요할 수 있음(잠금 표시)"
+    }
+  },
+  "channels": [
+    {
+      "id": "natv",
+      "name": "국회방송",
+      "category": "국회·공공",
+      "mode": "hls",
+      "streamUrl": "https://m.webcast.go.kr/live/natv_480p/playlist.m3u8",
+      "fallbackUrl": "https://www.webcast.go.kr/",
+      "fallbackMode": "webview",
+      "status": "ok",
+      "last_checked": "2026-12-17T19:24:46+09:00",
+      "note": "국회 인터넷의사중계시스템 공식 HLS(480p). 재생 실패 시 공식 웹 시청 페이지로 폴백."
+    },
+    {
+      "id": "kbs1",
+      "name": "KBS 1TV",
+      "category": "지상파",
+      "mode": "webview",
+      "streamUrl": "https://onair.kbs.co.kr/index.html?sname=onair&stype=live&ch_code=11&ch_type=globalList",
+      "fallbackUrl": "https://onair.kbs.co.kr/",
+      "fallbackMode": "webview",
+      "status": "ok",
+      "last_checked": "2026-12-17T19:24:46+09:00",
+      "note": "KBS ON AIR 공식 온에어. 페이지의 1TV(ch_code=11) 딥링크."
+    },
+    {
+      "id": "kbs2",
+      "name": "KBS 2TV",
+      "category": "지상파",
+      "mode": "webview",
+      "streamUrl": "https://onair.kbs.co.kr/index.html?sname=onair&stype=live&ch_code=12&ch_type=globalList",
+      "fallbackUrl": "https://onair.kbs.co.kr/",
+      "fallbackMode": "webview",
+      "status": "ok",
+      "last_checked": "2026-12-17T19:24:46+09:00",
+      "note": "KBS ON AIR 공식 온에어. 페이지의 2TV(ch_code=12) 딥링크."
+    },
+    {
+      "id": "mbc",
+      "name": "MBC 온에어",
+      "category": "지상파",
+      "mode": "webview",
+      "streamUrl": "https://onair.imbc.com/",
+      "fallbackUrl": "https://onair.imbc.com/",
+      "fallbackMode": "webview",
+      "status": "ok",
+      "last_checked": "2026-12-17T19:24:46+09:00",
+      "note": "iMBC 공식 온에어(엠빅 라이브). 고정 m3u8이 없어 WebView 재생."
+    },
+    {
+      "id": "ebs1",
+      "name": "EBS 1TV",
+      "category": "지상파",
+      "mode": "webview",
+      "streamUrl": "https://www.ebs.co.kr/onair?channelCode=ebs1",
+      "fallbackUrl": "https://www.ebs.co.kr/onair",
+      "fallbackMode": "webview",
+      "requiresLoginHint": true,
+      "status": "login_required",
+      "last_checked": "2026-12-17T19:24:46+09:00",
+      "note": "EBS 공식 온에어. 서명 만료로 재생이 안 될 때가 있어 로그인·새로고침 안내가 필요할 수 있음."
+    },
+    {
+      "id": "ebs2",
+      "name": "EBS 2TV",
+      "category": "지상파",
+      "mode": "webview",
+      "streamUrl": "https://www.ebs.co.kr/onair?channelCode=ebs2",
+      "fallbackUrl": "https://www.ebs.co.kr/onair",
+      "fallbackMode": "webview",
+      "requiresLoginHint": true,
+      "status": "login_required",
+      "last_checked": "2026-12-17T19:24:46+09:00",
+      "note": "EBS 공식 온에어 2TV. 1TV와 같은 로그인·서명 주의."
+    },
+    {
+      "id": "ytn",
+      "name": "YTN",
+      "category": "뉴스",
+      "mode": "webview",
+      "streamUrl": "https://www.youtube.com/@ytnnews24/live",
+      "fallbackUrl": "https://www.youtube.com/@ytnnews24/live",
+      "fallbackMode": "webview",
+      "status": "ok",
+      "last_checked": "2026-12-17T19:24:46+09:00",
+      "note": "YTN 공식 YouTube 24시간 라이브."
+    },
+    {
+      "id": "yonhapnewstv",
+      "name": "연합뉴스TV",
+      "category": "뉴스",
+      "mode": "webview",
+      "streamUrl": "https://www.youtube.com/@yonhapnewstv23/live",
+      "fallbackUrl": "https://www.youtube.com/@yonhapnewstv23/live",
+      "fallbackMode": "webview",
+      "status": "ok",
+      "last_checked": "2026-12-17T19:24:46+09:00",
+      "note": "연합뉴스TV 공식 YouTube 24시간 라이브."
+    }
+  ]
+}

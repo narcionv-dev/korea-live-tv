@@ -29,14 +29,16 @@ korea-live-tv/
 ├─ README.md
 ├─ AI/                       # AI OFFICE 협업 문서 (MASTER·ARCHITECTURE·CHANNELS·CURRENT_TASK·TECHNICAL·CHANGELOG)
 ├─ channels/
-│  └─ channels.json          # 앱이 읽는 채널 목록(원격 JSON). 이 저장소의 raw 주소로 배포
+│  └─ channels.json          # 앱이 읽는 채널 목록(원본). app/src/main/assets/channels.json이 사본
+├─ app/                      # 안드로이드 앱 (Compose 목록 + Media3/WebView 재생)
+│  └─ src/main/{java/com/kkabi/korealivetv, res, assets/channels.json}
+├─ gradle/ · gradlew         # Gradle wrapper 8.9
+├─ build.gradle.kts · settings.gradle.kts · gradle.properties
 ├─ scripts/
 │  └─ check_channels.py      # 채널 헬스체크 (hls: HTTP 200 + #EXTM3U / webview: HTTP 200~399)
 └─ .github/workflows/
    └─ channel-health.yml     # 채널 헬스체크 CI (push·PR·매일 08:00 KST)
 ```
-
-앱 코드(`app/`, Gradle)는 **1단계에서 까바가 추가**한다. 이 저장소의 0단계에는 문서·채널·헬스체크만 있다.
 
 ---
 
@@ -56,5 +58,14 @@ python3 scripts/check_channels.py --strict   # 하나라도 실패하면 종료�
 ## 4. 현재 상태 (2026-12-17)
 
 - **0단계 완료(까비)** — 저장소 개설, `AI OFFICE` 문서 체계, 초기 공식 무료 채널 8개(`channels/channels.json`), 헬스체크 스크립트·CI 골격. 헬스체크 8/8 정상.
-- **1단계 대기(까바)** — Android 골격(Gradle/Kotlin, `minSdk 26`·`compileSdk 35`), WebView+Media3 플레이어, 가로·전체화면, 채널 목록 화면. 작업 지시는 [`AI/CURRENT_TASK.md`](AI/CURRENT_TASK.md).
+- **1단계 구현 완료·검수 대기(까바)** — `feat/stage1-android-skeleton` 브랜치. Gradle/Kotlin 골격(`com.kkabi.korealivetv`, `minSdk 26`·`compileSdk 35`), Compose 채널 목록(분류·상태 표시), Media3 HLS(국회방송) + WebView 재생, HLS 실패 시 `fallbackUrl` 자동 폴백, 가로 고정·전체화면 토글, 뒤로가기·해제 처리. 단위 테스트 29개 통과, `assembleDebug` 성공. 기기(에뮬레이터) 확인은 까비 E2E에서.
 - 2단계(원격 JSON·헬스체크 CI·E2E·RAM 누수 점검) → 3단계(고정 서명 APK 전달) 순서로 진행한다.
+
+### 빌드
+
+```bash
+./gradlew testDebugUnitTest assembleDebug   # 단위 테스트 + 디버그 APK
+# 산출물: app/build/outputs/apk/debug/app-debug.apk
+```
+
+고정 서명으로 빌드하려면 `ANDROID_KEYSTORE_PATH`·`ANDROID_KEYSTORE_PASSWORD`·`ANDROID_KEY_ALIAS`(·`ANDROID_KEY_PASSWORD`) 환경변수나 `-PkkabiSigning*` 프로퍼티를 준다. 키가 없으면 debug 서명으로 빌드된다(키스토어는 커밋하지 않는다).

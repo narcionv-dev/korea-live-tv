@@ -1,0 +1,165 @@
+package com.kkabi.korealivetv.player
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.util.Log
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+
+/**
+ * `mode: "webview"` 채널용 WebView.
+ *
+ * - JS·DOM storage·미디어 자동 재생·쿠키 허용 (AI/TECHNICAL.md §2)
+ * - 영상 전체화면은 [WebChromeClient.onShowCustomView]로 [fullscreenHost]에 덧붙인다.
+ * - [destroy]는 커스텀 뷰 해제 → 부모에서 분리 → `about:blank` → `destroy()` 순서.
+ */
+class WebPlayerHost(
+    private val context: Context,
+    private val container: FrameLayout,
+    private val fullscreenHost: FrameLayout,
+    private val onProgress: (Int) -> Unit = {},
+    private val onPageFinished: () -> Unit = {},
+    private val onFullscreenChanged: (Boolean) -> Unit = {},
+) {
+    private var webView: WebView? = null
+    private var customView: View? = null
+    private var customViewCallback: WebChromeClient.CustomViewCallback? = null
+
+    /** [url]을 연다. 이미 WebView가 있으면 그 안에서 이동한다(같은 액티비티에서 폴백 전환 시). */
+    @SuppressLint("SetJavaScriptEnabled")
+    fun load(url: String) {
+        val existing = webView
+        if (existing != null) {
+            existing.loadUrl(url)
+            return
+        }
+        val view = WebView(context).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            )
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                loadsImagesAutomatically = true
+                mediaPlaybackRequiresUserGesture = false
+                // 방송사 페이지가 https 안에서 http 이미지·영상을 섞어 쓰는 경우만 허용한다(스크립트는 차단 유지).
+                mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                setSupportMultipleWindows(false)
+                cacheMode = WebSettings.LOAD_DEFAULT
+            }
+            webChromeClient = HostChromeClient()
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    onProgress(100)
+                    onPageFinished()
+                }
+            }
+            isVerticalScrollBarEnabled = true
+        }
+        CookieManager.getInstance().apply {
+            setAcceptCookie(true)
+            setAcceptThirdPartyCookies(view, true)
+        }
+        webView = view
+        container.addView(view)
+        view.loadUrl(url)
+    }
+
+    /** 뒤로가기 한 번을 WebView가 처리했는지. */
+    fun canGoBack(): Boolean = webView?.canGoBack() == true
+
+    fun goBack() {
+        webView?.goBack()
+    }
+
+    /** 네이티브 영상 전체화면(예: YouTube 라이브)이 떠 있는지. */
+    val isCustomViewShown: Boolean get() = customView != null
+
+    /** 떠 있는 영상 전체화면을 닫는다. 닫았으면 true. */
+    fun hideCustomView(): Boolean {
+        val shown = customView != null
+        if (shown) {
+            removeCustomView()
+        }
+        return shown
+    }
+
+    fun pause() {
+        webView?.onPause()
+        webView?.pauseTimers()
+    }
+
+    fun resume() {
+        webView?.onResume()
+        webView?.resumeTimers()
+    }
+
+    /** 화면을 떠날 때 반드시 호출한다(메모리 누수·백그라운드 재생 방지). */
+    fun destroy() {
+        removeCustomView()
+        val view = webView
+        webView = null
+        if (view != null) {
+            (view.parent as? ViewGroup)?.removeView(view)
+            runCatching {
+                view.stopLoading()
+                view.loadUrl("about:blank")
+                view.removeAllViews()
+                view.destroy()
+            }.onFailure { Log.w(TAG, "WebView destroy 중 오류", it) }
+        }
+        runCatching { CookieManager.getInstance().flush() }
+        Log.i(TAG, "WebView destroyed")
+    }
+
+    private fun removeCustomView() {
+        customView?.let { view ->
+            (view.parent as? ViewGroup)?.removeView(view)
+        }
+        customView = null
+        customViewCallback?.onCustomViewHidden()
+        customViewCallback = null
+        runCatching { onFullscreenChanged(false) }
+    }
+
+    private inner class HostChromeClient : WebChromeClient() {
+
+        override fun onProgressChanged(view: WebView?, newProgress: Int) {
+            onProgress(newProgress)
+        }
+
+        override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+            if (view == null) return
+            if (customView != null) {
+                // 이미 전체화면이 떠 있으면 새 요청은 무시하고 원래 콜백을 닫는다.
+                callback?.onCustomViewHidden()
+                return
+            }
+            customView = view
+            customViewCallback = callback
+            fullscreenHost.addView(
+                view,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                ),
+            )
+            onFullscreenChanged(true)
+        }
+
+        override fun onHideCustomView() {
+            removeCustomView()
+        }
+    }
+
+    companion object {
+        private const val TAG = "WebPlayerHost"
+    }
+}

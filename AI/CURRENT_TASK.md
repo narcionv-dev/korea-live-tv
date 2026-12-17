@@ -4,7 +4,7 @@
 
 ---
 
-## Task (2026-12-17, 1단계) — **Android 골격 · WebView+Media3 · 가로/전체화면 · 채널 목록** (착수 대기)
+## Task (2026-12-17, 1단계) — **Android 골격 · WebView+Media3 · 가로/전체화면 · 채널 목록** (구현 완료 · 검수 대기)
 담당 **까바(@narcion-spec)** · 기준 `main`(0단계 커밋) · 브랜치 `feat/stage1-android-skeleton` · `main` 직접 푸시 없이 PR 제출
 
 ### Goal
@@ -22,19 +22,52 @@
 - 화면 나갈 때 `release()`/`destroy()` 호출
 
 ### Acceptance Criteria
-- [ ] `assembleDebug` 성공, 앱 실행 시 채널 8개 목록 표시(카테고리·상태 포함)
-- [ ] 국회방송 선택 → `STATE_READY` 도달 → 영상 재생
-- [ ] KBS1/KBS2/MBC/EBS/YTN/연합뉴스TV 선택 → WebView 페이지 로드, 재생 가능
-- [ ] HLS 주소를 일부러 틀리게 했을 때 `fallbackUrl`(webcast.go.kr)로 자동 전환
-- [ ] 재생 화면 가로 고정·전체화면 토글 동작, 목록 복귀 시 플레이어 해제
-- [ ] 채널 10회 연속 전환 후 메모리 증가 이상 없음(점검 결과 기재)
-- [ ] `AI/CURRENT_TASK.md`·`AI/CHANGELOG.md` 갱신, PR 제출(merge 안 함)
+- [x] `assembleDebug` 성공 — APK `app/build/outputs/apk/debug/app-debug.apk` (앱 실행 시 8개 목록 표시는 에뮬레이터 확인 대기)
+- [ ] 국회방송 선택 → `STATE_READY` 도달 → 영상 재생 — **구현 완료, 기기 확인 대기(까비 E2E)**
+- [ ] KBS1/KBS2/MBC/EBS/YTN/연합뉴스TV 선택 → WebView 페이지 로드, 재생 가능 — **구현 완료, 기기 확인 대기(까비 E2E)**
+- [ ] HLS 주소를 일부러 틀리게 했을 때 `fallbackUrl`(webcast.go.kr)로 자동 전환 — **로직 단위테스트 통과(`FallbackGuardTest`), 기기 확인 대기**
+- [ ] 재생 화면 가로 고정·전체화면 토글 동작, 목록 복귀 시 플레이어 해제 — **구현 완료(매니페스트+코드), 기기 확인 대기**
+- [ ] 채널 10회 연속 전환 후 메모리 증가 이상 없음(점검 결과 기재) — **미측정(에뮬레이터 없음). 해제 경로는 코드로 확인, 측정은 까비 E2E**
+- [x] `AI/CURRENT_TASK.md`·`AI/CHANGELOG.md` 갱신, 커밋 완료 — **푸시/PR은 403 대기**(아래 Final Result)
 
-### Test Result
-- 대기 (까바 구현 후 기재)
+### 구현 요약 (까바, 2026-12-17)
+
+| 항목 | 결정 |
+| --- | --- |
+| 목록 화면 | Jetpack Compose (`ChannelListScreen`) — 분류 헤더 + 채널 행, `check` 흐리게(alpha 0.45), `login_required`·`requiresLoginHint` 자물쇠 + "로그인 후 재생" |
+| 재생 화면 | `PlayerActivity` (View 기반) — `PlayerView`(HLS) / `WebView`를 같은 `playerContent`에 넣는다. 가로 고정은 매니페스트 `sensorLandscape` + 코드 `requestedOrientation` |
+| 폴백 판단 | `FallbackGuard`(순수 상태 기계) — `onPlayerError` 1회, 10초 내 `STATE_READY` 미도달 1회. 중복 폴백 금지. JVM 단위테스트 대상 |
+| 폴백 실행 | `HlsPlayerController`가 `onPlayerError`에서 **다음 메인 루프**에 콜백(Media3 콜백 안에서 `release()` 금지) → `PlayerActivity`가 토스트 + `fallbackUrl` WebView 로드 |
+| 채널 전환 | 채널 1개 = `PlayerActivity` 1개. 목록 복귀·다른 채널 선택 모두 `onDestroy`를 거쳐 `ExoPlayer.release()`·`WebView.destroy()` 호출 |
+| 뒤로가기 | `web.hideCustomView()`(웹 영상 전체화면) → `web.canGoBack()` → `finish()` 순서 (`OnBackPressedDispatcher`) |
+| 권한 | `INTERNET`만. Media3가 선언하는 `ACCESS_NETWORK_STATE`는 `tools:node="remove"`로 제거 |
+| 서명·버전 | 기존 앱 규칙(고정 키스토어는 `-PkkabiSigning*`/환경변수, `versionCode`=CI 실행번호) 이식 — 키가 없으면 debug 서명으로 빌드 |
+
+파일: `settings.gradle.kts`·`build.gradle.kts`·`gradle.properties`·`gradlew`(wrapper 8.9) / `app/build.gradle.kts`·`app/proguard-rules.pro` / `app/src/main/AndroidManifest.xml` / `app/src/main/assets/channels.json` / `app/src/main/res/{values,themes+strings,layout/activity_player,drawable/ic_launcher_tv}` / `app/src/main/java/com/kkabi/korealivetv/{MainActivity,data/Channel,data/ChannelCatalog,data/ChannelGrouping,player/PlayerActivity,player/HlsPlayerController,player/WebPlayerHost,player/FallbackGuard,ui/ChannelListScreen,ui/Theme}.kt` / `app/src/test/java/com/kkabi/korealivetv/{ChannelDataTest,ChannelParsingTest,ChannelGroupingTest,ChannelStatusTest,FallbackGuardTest}.kt`
+
+### Test Result (2026-12-17 19:51 KST · 로컬 빌드)
+
+환경: Temurin JDK 17.0.21 · Gradle 8.9(wrapper) · AGP 8.7.3 · Kotlin 2.0.21 · Android SDK 35 / build-tools 35.0.0 · 램 4GB(데몬 `-Xmx2g`)
+
+- `./gradlew testDebugUnitTest assembleDebug` → **BUILD SUCCESSFUL** (약 37~55초), Kotlin 경고 0
+- 단위 테스트 **29개 전부 통과**
+  - `ChannelParsingTest` 6 (필수 필드, id/주소 누락 항목 건너뛰기, 알 수 없는 `mode`·`status`, 빈 배열)
+  - `ChannelDataTest` 6 (실제 assets 8채널·분류 순서, 국회방송 HLS·폴백, HLS fallback 필수, https만, EBS 로그인 표시, **assets ↔ channels 사본 일치**)
+  - `ChannelStatusTest` 5 (`check` 흐리게 / `login_required` 잠금 / 힌트만 있어도 잠금 / 빈 fallbackUrl)
+  - `ChannelGroupingTest` 4 (JSON 순서 유지, 떨어진 같은 분류 합치기, 빈 분류 → 기타)
+  - `FallbackGuardTest` 8 (오류·10초 타임아웃 폴백, READY 후 타임아웃 무시, 재생 중 오류 폴백, 폴백 1회)
+- `./gradlew lintDebug` → **0 errors, 12 warnings** (의존성 업데이트 제안 7, 가로 고정 의도된 경고 2+1, overdraw 1, allowBackup deprecation 1)
+- APK 확인: `app/build/outputs/apk/debug/app-debug.apk` 13MB · `com.kkabi.korealivetv` · versionName `0.1.1` · `minSdk 26` / `targetSdk 35` · 권한 **`INTERNET`만**(+ androidx 자동 생성 `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`) · `assets/channels.json` 8채널 내장 확인
+- 스트림 사전 확인(참고): `python3 scripts/check_channels.py` → 8개 · 정상 6 · 점검 0 · 로그인필요 2, 국회방송 `200 · M3U8 · variant 200`
+- 국회방송 HLS 체인 직접 확인: master `200` → variant `media.m3u8?sid=…` `200` → segment `v_553518.m4s` `200`(241KB · `video/mp4`) → init `init.mp4` `200`. User-Agent(없음/ExoPlayer/브라우저)와 관계없이 `200`이라 ExoPlayer 기본 UA로도 재생 가능(`STATE_READY` 진입)할 것으로 판단
+- **미실시(환경 한계)**: 에뮬레이터·시스템 이미지가 없어 앱 실행 화면, 국회방송 `STATE_READY`, WebView 페이지 로드, 전체화면 토글, 채널 10회 전환 `dumpsys meminfo` 측정은 하지 못했다. → 까비 E2E(2단계)에서 확인 필요
+- 메모리 누수 코드 점검: ExoPlayer는 `onDestroy`에서 `release()`(+핸들러 콜백 제거, PlayerView 분리), WebView는 `destroy()`(커스텀 뷰 해제 → 부모 분리 → `about:blank` → `destroy()`), 정적 참조 없음, 채널 전환은 액티비티 재생성이므로 이전 인스턴스가 모두 정리된다.
 
 ### Final Result
-- 대기
+- 구현·자체 검증 완료. 브랜치 `feat/stage1-android-skeleton`에 커밋 완료(36 files, +2496/−28).
+- **푸시 차단(예상된 상태)**: `git push -u origin feat/stage1-android-skeleton` → `403` / `remote: Permission to narcionv-dev/korea-live-tv.git denied to narcion-spec`. 연결 계정 권한: `pull: true, push: false`(읽기 전용). 즉 `@narcion-spec` 초대가 아직 수락되지 않았거나 수락됐어도 `read` 역할이다.
+- 필요: 까비가 `@narcion-spec`의 저장소 Access를 **Write**로 승격(초대 수락 선행). 그 뒤 같은 명령으로 푸시하고 `main` 대상 PR을 올리면 된다.
+- 전달용 백업: `handoffs/📺-korea-live-tv-1단계-android-골격-구현/stage1-android-skeleton.bundle`(커밋 전체)·`0001-1-Android-WebView-Media3.patch`(binary 포함).
 
 ---
 
