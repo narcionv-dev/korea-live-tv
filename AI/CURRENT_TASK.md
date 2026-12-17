@@ -74,9 +74,13 @@
 - R8은 리플렉션을 쓰지 않는 이 앱에서도 라이브러리 이름 변경 가능성이 있어, 기기 확인에서 문제가 나오면 `-PkkabiReleaseMinify=false`로 즉시 비축소 릴리스를 만들 수 있게 해 두었다.
 
 ### Final Result
-- 구현·자체 검증 완료. 커밋 → 브랜치 `feat/stage3-release-prep` 푸시 → **PR #3 제출**(merge 하지 않음, 검수·병합은 까비 몫).
+- 구현·자체 검증 완료. 커밋 **`9112113`**(13 files, +565/−21) → 브랜치 `feat/stage3-release-prep` 푸시 성공.
+- **PR #3 제출**: https://github.com/narcionv-dev/korea-live-tv/pull/3 — `OPEN`·`MERGEABLE`·`mergeStateStatus CLEAN`, **merge 하지 않음**(검수·병합은 까비 몫).
+- CI: 이 PR에는 `channels/**`·`scripts/check_channels.py` 변경이 없어 `channel-health`가 실행되지 않았다(체크 없음). 대신 로컬 `python3 scripts/check_channels.py` → **8개 · 정상 6 · 점검 0 · 로그인필요 2**(2026-12-17 22:01 KST).
+- 기기 확인용 산출물: `downloads/korea-live-tv_v0.3.1-release-ui-test-debugsigned.apk`(2,479,020B · sha256 `b83282887915451a102b407c69615e510f459e1370f00cae7bfa0604a392d981` · Android Debug 키 · R8 적용된 릴리스) · `downloads/korea-live-tv_v0.3.1-debug.apk`(12,914,712B · sha256 `754b9272aa64918cea656233e47f07a388912c8164e3ede617d4b00cbd3f5303`).
 - 릴리스 준비 상태: `assembleRelease`가 R8·lintVital 포함 통과하고, 고정 키가 들어오면 그 키로 서명된 릴리스 APK가 나온다. 까비는 `main` 병합 후 `-PkkabiSigning*`(또는 환경변수)로 최종 APK 1회 빌드·전달하면 된다.
-- CI summary는 `drafts/korea-live-tv-channel-health.yml`에 있어 PR 본문에 안내했다 — `.github/workflows/` 푸시는 GitHub App `workflows` 권한이 없어 403.
+- CI summary는 `drafts/korea-live-tv-channel-health.yml`에 있어 PR 본문에 반영 방법을 적었다 — `.github/workflows/` 푸시는 GitHub App `workflows` 권한이 없어 403.
+- 미완: 까비 검수·병합, 실기기 E2E(R8 릴리스 APK 설치·채널 3개 이상 재생·`다시 시도`·WebView 오류 안내·10회 전환 RAM).
 
 ---
 
