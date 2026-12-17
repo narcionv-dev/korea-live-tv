@@ -25,7 +25,7 @@
 - [x] 단위 테스트 54/54 통과, `lintDebug` 0 errors·13 warnings, `lintVitalRelease` 통과
 - [x] CI summary 보완본 `drafts/korea-live-tv-channel-health.yml` — 실제 `health.json`·실패 케이스·파일 없음 케이스로 스크립트 검증
 - [x] `AI/CURRENT_TASK.md`·`AI/CHANGELOG.md`·`AI/ARCHITECTURE.md`·`AI/TECHNICAL.md` 갱신
-- [x] PR #3 검수·병합 — 까비 (merge commit `b353480`, 2026-12-17 22:33 KST)
+- [x] PR #3 검수·병합 — 까비 (merge commit `b353480`, 2026-12-17 22:35 KST)
 - [x] CI summary 반영 — 까비가 웹 편집기로 `.github/workflows/channel-health.yml` 갱신(커밋 `944e5e8`, GitHub App `workflows` 권한 403 우회)
 - [ ] 실기기 E2E(설치·채널 3개 이상 재생·10회 전환 RAM) — 까비(에뮬레이터·기기 필요)
 
@@ -93,7 +93,7 @@
 | 보안 | 키·토큰·비밀 하드코딩 0건, `Class.forName`/`getDeclared*`/Gson/Moshi/Java 직렬화 0건, `addJavascriptInterface` 0건, `usesCleartextTraffic=false` 유지, 채널 8개 전부 방송사 공식 URL(불법 스트림 0건) |
 | RAM 누수 | 새 누수 경로 없음 — `MainActivity` 람다는 `applicationContext.assets`만 캡처(2단계 수정 유지), `ChannelListViewModel`은 `CatalogLoader`만 보유, `PlayerActivity`가 `onDestroy`에서 `hls.release()`·`web.destroy()` 후 필드 null, `WebPlayerHost`는 정적 참조 없이 WebView destroy 경로 유지, 이번 PR 추가 콜백(`onError`)도 Activity 필드에 그대로 묶여 수명 동일 |
 | 문서 정합 | `CURRENT_TASK`·`ARCHITECTURE`·`TECHNICAL`·`CHANGELOG`의 버전 규칙(`0.3.<run>`)·R8·서명 우선순위·응답 상한(256K자·`TOO_LARGE`)·RAM 임계 제안값 서술이 코드와 일치 |
-| 병합 | `gh pr merge 3 --merge` → merge commit **`b353480`**(2026-12-17 22:33 KST), 브랜치 유지 |
+| 병합 | `gh pr merge 3 --merge` → merge commit **`b353480`**(2026-12-17 22:35 KST), 브랜치 유지 |
 | CI summary 반영 | 웹 편집기 세션으로 `.github/workflows/channel-health.yml` 업로드(커밋 **`944e5e8`**) — `main` 파일이 `drafts/` 보완본과 **바이트 동일**(sha256 `327f80f3…`), `gh run` `50065555898` 실행 확인 |
 | APK(전달본) | 병합 후 `main` `0416fbc`(앱 소스는 검수 트리 `1ea2434`와 동일)에서 재빌드 — debug `12,914,712B` sha256 `dc42641e…08b57b` · 릴리스 debug 서명 `2,479,020B` sha256 `22abf706…19c804` · 릴리스 unsigned `2,470,828B` sha256 `3880ec56…7b247e` |
 | 고정 키 | korea-live-tv 전용/공용 릴리스 키스토어 **없음** — `downloads/comic-viewer-signing/kkabi-debug.jks`·`downloads/k-meme-signing/k-meme-release.jks`는 각 앱 전용이라 재사용하지 않고, 새 키도 만들지 않았다(까비 판단 대기) |
@@ -108,7 +108,7 @@
 - 기기 확인용 산출물: `downloads/korea-live-tv_v0.3.1-release-ui-test-debugsigned.apk`(2,479,020B · sha256 `b83282887915451a102b407c69615e510f459e1370f00cae7bfa0604a392d981` · Android Debug 키 · R8 적용된 릴리스) · `downloads/korea-live-tv_v0.3.1-debug.apk`(12,914,712B · sha256 `754b9272aa64918cea656233e47f07a388912c8164e3ede617d4b00cbd3f5303`).
 - 릴리스 준비 상태: `assembleRelease`가 R8·lintVital 포함 통과하고, 고정 키가 들어오면 그 키로 서명된 릴리스 APK가 나온다. 까비는 `main` 병합 후 `-PkkabiSigning*`(또는 환경변수)로 최종 APK 1회 빌드·전달하면 된다.
 - CI summary는 `drafts/korea-live-tv-channel-health.yml`에 있어 PR 본문에 반영 방법을 적었다 — `.github/workflows/` 푸시는 GitHub App `workflows` 권한이 없어 403.
-- **검수 통과 → PR #3 병합 완료**: `main` merge commit **`b353480`**(2026-12-17 22:33 KST, merge commit 방식). 브랜치는 유지.
+- **검수 통과 → PR #3 병합 완료**: `main` merge commit **`b353480`**(2026-12-17 22:35 KST, merge commit 방식). 브랜치는 유지.
 - 검수에서 결함 0건 — 테스트 54/54·lint 0 errors·R8 `Missing class` 0건·권한 `INTERNET` 단독·보안·RAM 누수 모두 이상 없음. 까바가 적은 크기·해시 값(9,205,642→2,470,828B, debug 12,914,712B, debug 서명 2,479,020B)이 검수 빌드에서 그대로 재현됐다.
 - CI summary 반영: 까비가 로그인된 웹 편집기로 `.github/workflows/channel-health.yml`을 갱신(커밋 `944e5e8`) — `drafts/korea-live-tv-channel-health.yml`과 바이트 동일하며, 남은 `drafts/` 사본은 정리(삭제)했다.
 - 릴리스 APK: 고정 키가 없어 새 키를 만들지 않았고 **debug 키 서명 릴리스 APK**(R8 적용, `2,479,020B`)를 `downloads/korea-live-tv_v0.3.1-release-debugsigned.apk`로, debug APK를 `downloads/korea-live-tv_v0.3.1-debug.apk`로, 미서명 릴리스를 `downloads/korea-live-tv_v0.3.1-release-unsigned.apk`로 전달했다. debug 서명 APK는 이전 전달본(v0.1.1·v0.2.1)과 같은 인증서라 기존 설치 위에 덮어 설치된다.

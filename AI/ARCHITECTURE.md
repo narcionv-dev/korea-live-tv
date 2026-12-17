@@ -78,7 +78,7 @@ app/src/main/
 - [x] release 빌드 타입 점검 — `signingConfig` 우선순위, R8(`isMinifyEnabled`·`isShrinkResources`), `app/proguard-rules.pro` keep 규칙, `versionName 0.3.<run>` (까바, 3단계)
 - [x] `assembleRelease` 검증 — clean + `--no-build-cache` 전체 빌드 성공(2,470,828B, unsigned), 테스트 키스토어로 고정 키 서명 경로(v1+v2) 확인, `lintVitalRelease` 통과 (까바)
 - [x] 2단계 검수 비차단 메모 반영 — 응답 크기 상한·`다시 시도`·`ChannelGrouping` remember·WebView 오류 안내·`TECHNICAL` 단계 표기 (까바)
-- [x] PR #3 검수·병합 — 까비(결함 0건, merge commit `b353480`, 2026-12-17 22:33 KST)
+- [x] PR #3 검수·병합 — 까비(결함 0건, merge commit `b353480`, 2026-12-17 22:35 KST)
 - [ ] 고정 키스토어로 서명한 릴리스 APK 빌드(키는 저장소에 커밋하지 않는다) — 까비
   - korea-live-tv 전용/공용 릴리스 키스토어 없음(`comic-viewer-android`·`k-meme-android` 키는 각 앱 전용). 새 키를 임의로 만들지 않았으므로, 키 생성 여부는 까비/주민균 결정 사항
 - [x] `main` 병합 뒤 최종본 빌드·전달 — 까비가 병합 뒤 `main`(앱 소스는 `1ea2434`와 동일, 빌드 `0416fbc`)에서 debug 키 서명 릴리스 APK(`2,479,020B`, R8 적용)와 debug APK를 `downloads/`로 전달(고정 키는 미보유)
