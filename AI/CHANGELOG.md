@@ -2,6 +2,34 @@
 
 최신이 위. 형식: `## [단계] 날짜 — 요약` / 담당 / 변경 / 검증
 
+## [0.2.0] 2026-12-17 — 1단계 Android 골격 · 채널 목록 · WebView+Media3 재생 · 가로/전체화면
+담당 **까바(@narcion-spec)** · 브랜치 `feat/stage1-android-skeleton`
+
+### 추가
+- Gradle/Kotlin 프로젝트 — `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`, Gradle wrapper 8.9, `app/build.gradle.kts`(AGP 8.7.3 · Kotlin 2.0.21 · Compose · Media3 1.4.1)
+- `app/src/main/AndroidManifest.xml` — `namespace`/`applicationId` `com.kkabi.korealivetv`, 권한 `INTERNET`만(Media3가 선언하는 `ACCESS_NETWORK_STATE`는 `tools:node="remove"`로 제거), 목록=세로·재생=`sensorLandscape`
+- `app/src/main/assets/channels.json` — `channels/channels.json` 사본(8채널)
+- 채널 목록 (Compose) — `MainActivity`, `ui/ChannelListScreen.kt`, `ui/Theme.kt`
+  - 분류별 그룹, 이름, 방식(HLS/웹) 배지, 상태 표시: `check` 흐리게, `login_required`/`requiresLoginHint` 자물쇠 + "로그인 후 재생"
+- 데이터 — `data/Channel.kt`(모델·`ChannelMode`·`ChannelStatus`), `data/ChannelCatalog.kt`(assets 파싱, 깨진 항목만 건너뛰기), `data/ChannelGrouping.kt`(분류 묶기)
+- 재생 — `player/PlayerActivity.kt`(모드 분기·가로 고정·전체화면 토글·뒤로가기), `player/HlsPlayerController.kt`(Media3 ExoPlayer·`STATE_READY`·10초 감시), `player/WebPlayerHost.kt`(WebView JS·DOM storage·자동 재생·쿠키·`onShowCustomView` 전체화면), `player/FallbackGuard.kt`(폴백 판단 상태 기계)
+- 단위 테스트 29개 — `ChannelParsingTest` 6 · `ChannelDataTest` 6(assets↔원본 일치 포함) · `ChannelStatusTest` 5 · `ChannelGroupingTest` 4 · `FallbackGuardTest` 8
+
+### 동작 규칙
+- HLS 오류(`onPlayerError`) 또는 10초 안 `STATE_READY` 미도달 → 토스트 안내 후 해당 채널 `fallbackUrl`을 WebView로 자동 전환(폴백은 1회)
+- 뒤로가기: 웹 영상 전체화면 닫기 → WebView `canGoBack` → 목록 복귀
+- 액티비티를 떠날 때 `ExoPlayer.release()`(핸들러 콜백 제거·PlayerView 분리) / `WebView.destroy()`(커스텀 뷰 해제·부모 분리·`about:blank`)를 호출해 채널 전환 시 누수를 남기지 않는다
+- 고정 서명 키·버전 자동 증가 구조를 `app/build.gradle.kts`에 이식(키 미제공 시 debug 서명으로 빌드)
+
+### 검증
+- `./gradlew testDebugUnitTest assembleDebug` → BUILD SUCCESSFUL, 단위 테스트 29/29 통과 (2026-12-17 19:51 KST)
+- `./gradlew lintDebug` → 0 errors, 12 warnings(의존성 제안·의도된 가로 고정 등)
+- APK `app-debug.apk` 13MB · 권한 `INTERNET`만 · `assets/channels.json` 8채널 내장 확인
+- 스트림 사전 확인: `check_channels.py` 8개 · 정상 6 · 점검 0 · 로그인필요 2(국회방송 M3U8 variant 200)
+- 에뮬레이터가 없는 환경이라 앱 실행·`STATE_READY`·전체화면·10회 전환 RAM 측정은 미실시 → 까비 E2E에서 확인
+- 국회방송 HLS 체인 직접 확인: master → variant(`media.m3u8?sid=…`) → segment(`v_*.m4s`, 241KB `video/mp4`) → `init.mp4` 모두 200. UA와 무관하게 200(ExoPlayer 기본 UA 사용 가능)
+- 푸시: `@narcion-spec` 권한이 `read`(push=false)라 `403` — Write 승격 뒤 PR 제출 대기
+
 ## [0.1.0] 2026-12-17 — 저장소·AI OFFICE 문서·초기 채널 8개·헬스체크 골격
 담당 **까비(@narcionv-dev)**
 

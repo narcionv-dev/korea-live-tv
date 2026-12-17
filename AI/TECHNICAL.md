@@ -26,6 +26,27 @@
 | WebView | `javaScriptEnabled`, `domStorageEnabled`, `mediaPlaybackRequiresUserGesture = false`, 쿠키 허용, `WebChromeClient.onShowCustomView` 전체화면 |
 | 화면 | 목록=세로, 재생=가로(센서 회전 허용)+전체화면 토글 |
 
+### 실제 적용값 (1단계 구현)
+
+| 항목 | 값 |
+| --- | --- |
+| Gradle / AGP / Kotlin | 8.9(wrapper) / 8.7.3 / 2.0.21 (+ Compose 컴파일러 플러그인 2.0.21) |
+| Compose | BOM 2024.10.01, material3 |
+| Media3 | 1.4.1 (`media3-exoplayer`·`media3-exoplayer-hls`·`media3-ui`) |
+| 메모리 설정 | `org.gradle.jvmargs=-Xmx2g` (4GB 환경에서도 빌드되게), Kotlin 데몬 `-Xmx1g` |
+| 버전 | `versionCode` = `GITHUB_RUN_NUMBER`(로컬 1), `versionName` = `0.1.<run>` |
+| 고정 서명 | `-PkkabiSigningStoreFile`·`-PkkabiSigningStorePassword`·`-PkkabiSigningKeyAlias`(·`-PkkabiSigningKeyPassword`) 또는 같은 이름의 환경변수, 없으면 debug 서명 |
+
+### 로컬 빌드·테스트
+
+```bash
+./gradlew testDebugUnitTest assembleDebug   # 단위 테스트 29개 + app/build/outputs/apk/debug/app-debug.apk
+./gradlew lintDebug                          # 0 errors 유지
+```
+
+- 단위 테스트는 JVM에서 돌고 `org.json`은 `testImplementation("org.json:json")`로 실제 구현을 쓴다(android.jar 스텁 회피).
+- `ChannelDataTest`가 `app/src/main/assets/channels.json`과 `channels/channels.json`이 **같은지** 검사한다. `check_channels.py --update`로 원본 `status`를 바꿨으면 assets 사본도 다시 복사해야 테스트가 통과한다.
+
 ## 3. 헬스체크 (`scripts/check_channels.py`)
 
 ```bash

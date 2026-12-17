@@ -1,5 +1,6 @@
 # Android / Gradle
 .gradle/
+.kotlin/
 build/
 app/build/
 local.properties
@@ -8,6 +9,7 @@ local.properties
 captures/
 .externalNativeBuild/
 .cxx/
+hs_err_pid*.log
 
 # 서명 키·비밀 (절대 커밋 금지)
 *.jks

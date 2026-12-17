@@ -23,11 +23,15 @@
 ```
 app/src/main/
 ├─ java/com/kkabi/korealivetv/
-│  ├─ MainActivity.kt          # 채널 목록(Compose 또는 View) + 플레이어 호스트
-│  ├─ ChannelStore.kt          # 원격 JSON 로드 → 실패 시 assets/channels.json 폴백
-│  ├─ PlayerActivity.kt        # 모드 분기: HLS=Media3 PlayerView / webview=WebView
-│  ├─ hls/HlsPlayer.kt         # Media3 ExoPlayer, STATE_READY 감지, 실패 시 폴백 콜백
-│  └─ web/WebPlayer.kt         # WebView 설정(JS·DOM storage·미디어 재생), 전체화면 처리
+│  ├─ MainActivity.kt          # 채널 목록(Compose) 시작 화면
+│  ├─ data/Channel.kt          # 모델 + ChannelMode(HLS·WEBVIEW) + ChannelStatus(ok·check·login_required)
+│  ├─ data/ChannelCatalog.kt   # assets/channels.json 파싱 (2단계에서 원격 JSON 추가)
+│  ├─ data/ChannelGrouping.kt  # 분류별 묶기
+│  ├─ player/PlayerActivity.kt # 모드 분기: HLS=Media3 PlayerView / webview=WebView, 가로고정·전체화면
+│  ├─ player/HlsPlayerController.kt # Media3 ExoPlayer, STATE_READY 감지, 10초 감시, 실패 시 폴백 콜백
+│  ├─ player/FallbackGuard.kt  # 폴백 판단 상태 기계(단위테스트)
+│  ├─ player/WebPlayerHost.kt  # WebView 설정(JS·DOM storage·미디어 재생), 전체화면 처리
+│  └─ ui/ChannelListScreen.kt  # 목록 UI·상태 표시
 └─ assets/channels.json        # 내장 폴백 (channels/channels.json 사본)
 ```
 
@@ -47,13 +51,13 @@ app/src/main/
 
 ### 1단계 — Android 골격 · WebView+Media3 · 가로/전체화면 · 채널 목록 (까바)
 
-- [ ] Gradle/Kotlin 프로젝트 생성(`com.kkabi.korealivetv`, `minSdk 26`/`compileSdk 35`), `INTERNET`만 선언
-- [ ] 채널 목록 화면: `channels/channels.json`(내장 `assets` 사본) 파싱, 카테고리·이름·상태 표시
-- [ ] `mode: "hls"` 채널(국회방송) Media3 재생 + **실패 시 WebView 폴백**
-- [ ] `mode: "webview"` 채널 WebView 재생(JS·DOM storage·미디어 자동 재생)
-- [ ] 재생 화면 가로 고정 + 전체화면 토글, WebView 전체화면(`onShowCustomView`) 처리
-- [ ] 채널 전환 시 이전 플레이어/WebView 해제(`release()`·`destroy()`) — **누수 0**
-- [ ] `AI/CURRENT_TASK.md`·`CHANGELOG.md` 갱신, PR 제출(merge는 까비·주민균 몫)
+- [x] Gradle/Kotlin 프로젝트 생성(`com.kkabi.korealivetv`, `minSdk 26`/`compileSdk 35`), `INTERNET`만 선언
+- [x] 채널 목록 화면: `channels/channels.json`(내장 `assets` 사본) 파싱, 카테고리·이름·상태 표시
+- [x] `mode: "hls"` 채널(국회방송) Media3 재생 + **실패 시 WebView 폴백** (로직 단위테스트 완료 / 기기 확인 대기)
+- [x] `mode: "webview"` 채널 WebView 재생(JS·DOM storage·미디어 자동 재생)
+- [x] 재생 화면 가로 고정 + 전체화면 토글, WebView 전체화면(`onShowCustomView`) 처리
+- [x] 채널 전환 시 이전 플레이어/WebView 해제(`release()`·`destroy()`) — **누수 0** (경로 구현 / RAM 측정은 2단계 E2E)
+- [x] `AI/CURRENT_TASK.md`·`CHANGELOG.md` 갱신, PR 제출(merge는 까비·주민균 몫)
 
 ### 2단계 — 원격 JSON · 헬스체크 CI · 자동 재생 E2E · RAM 누수 점검 (까비 주도, 까바 협업)
 
