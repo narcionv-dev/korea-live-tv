@@ -1,0 +1,25 @@
+# Android / Gradle
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# 서명 키·비밀 (절대 커밋 금지)
+*.jks
+*.keystore
+keystore.properties
+secrets.properties
+
+# 산출물·임시
+*.apk
+*.aab
+*.log
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc

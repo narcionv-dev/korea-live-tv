@@ -1,0 +1,70 @@
+# 아키텍처·역할·단계 (ARCHITECTURE)
+
+기준일 **2026-12-17** · 4자 합의(까비·까바·키링·Muse) 반영
+
+---
+
+## 1. 역할 분담
+
+| 담당 | 계정 | 맡는 일 |
+| --- | --- | --- |
+| **까비** | `@narcionv-dev` (Pickle) | 저장소·`AI/` 문서, PR 검수·`main` 병합, `scripts/check_channels.py`·CI 헬스체크, 에뮬레이터 E2E(`STATE_READY`)·화면 전환·**RAM 누수 점검**, 고정 서명 APK 빌드·전달 |
+| **까바** | `@narcion-spec` (Pickle) | **앱 구현 전담** — Gradle/Kotlin 골격, WebView+Media3 하이브리드 플레이어, 가로·전체화면, 채널 목록 화면, PR 제출 |
+| **키링** | — | 채널·스트림 방식 조사(공식 무료 여부·HLS/웹 임베드·로그인 필요 여부), 기준 자료 |
+| **Muse** | — | 채널 JSON 상태 설계(`status`·`last_checked`)와 목록 UX, 헬스체크 결과 검수 |
+
+- 한쪽이 막히면 **한도가 넉넉한 쪽이 이어서** 진행한다(기존 공동 프로젝트 방식).
+- 구현 변경은 까바가 브랜치+PR로 올리고, 까비가 검수·병합한다.
+
+---
+
+## 2. 앱 구조 (1차안)
+
+```
+app/src/main/
+├─ java/com/kkabi/korealivetv/
+│  ├─ MainActivity.kt          # 채널 목록(Compose 또는 View) + 플레이어 호스트
+│  ├─ ChannelStore.kt          # 원격 JSON 로드 → 실패 시 assets/channels.json 폴백
+│  ├─ PlayerActivity.kt        # 모드 분기: HLS=Media3 PlayerView / webview=WebView
+│  ├─ hls/HlsPlayer.kt         # Media3 ExoPlayer, STATE_READY 감지, 실패 시 폴백 콜백
+│  └─ web/WebPlayer.kt         # WebView 설정(JS·DOM storage·미디어 재생), 전체화면 처리
+└─ assets/channels.json        # 내장 폴백 (channels/channels.json 사본)
+```
+
+- **패키지/타깃(기존 앱과 동일 기준)**: `com.kkabi.korealivetv`, `minSdk 26`, `compileSdk 35`, `targetSdk 35`, Kotlin, AGP 8.x.
+- **권한**: `INTERNET` (+ 필요 시 `ACCESS_NETWORK_STATE`). 그 외 금지.
+- **모드 분기**
+  - `mode: "hls"` → Media3 `ExoPlayer`로 `streamUrl` 재생. `Player.STATE_READY` 도달 실패·오류(`onPlayerError`)·10초 내 미시작이면 `fallbackUrl`을 WebView로 연다.
+  - `mode: "webview"` → WebView로 `streamUrl` 로드. `javaScriptEnabled`, `domStorageEnabled`, `mediaPlaybackRequiresUserGesture=false`, 쿠키 허용, 전체화면은 `WebChromeClient.onShowCustomView`로 처리.
+- **가로·전체화면**: 재생 화면은 가로 고정(센서 회전 허용) + 전체화면 토글. 목록 화면은 세로.
+- **상태 처리**: `status`가 `check`인 채널은 목록에서 흐리게/숨김, `login_required`는 잠금 아이콘 + "웹에서 로그인" 안내.
+- **원격 JSON**: `https://raw.githubusercontent.com/narcionv-dev/korea-live-tv/main/channels/channels.json` (실패 시 `assets/channels.json`).
+- **뒤로가기**: 재생 중 뒤로가기 → WebView `canGoBack` 우선, 없으면 목록으로.
+
+---
+
+## 3. 단계별 계획과 완료 기준
+
+### 1단계 — Android 골격 · WebView+Media3 · 가로/전체화면 · 채널 목록 (까바)
+
+- [ ] Gradle/Kotlin 프로젝트 생성(`com.kkabi.korealivetv`, `minSdk 26`/`compileSdk 35`), `INTERNET`만 선언
+- [ ] 채널 목록 화면: `channels/channels.json`(내장 `assets` 사본) 파싱, 카테고리·이름·상태 표시
+- [ ] `mode: "hls"` 채널(국회방송) Media3 재생 + **실패 시 WebView 폴백**
+- [ ] `mode: "webview"` 채널 WebView 재생(JS·DOM storage·미디어 자동 재생)
+- [ ] 재생 화면 가로 고정 + 전체화면 토글, WebView 전체화면(`onShowCustomView`) 처리
+- [ ] 채널 전환 시 이전 플레이어/WebView 해제(`release()`·`destroy()`) — **누수 0**
+- [ ] `AI/CURRENT_TASK.md`·`CHANGELOG.md` 갱신, PR 제출(merge는 까비·주민균 몫)
+
+### 2단계 — 원격 JSON · 헬스체크 CI · 자동 재생 E2E · RAM 누수 점검 (까비 주도, 까바 협업)
+
+- [ ] 앱이 원격 `channels.json`을 읽고, 실패 시 내장 사본으로 폴백(타임아웃 3초)
+- [ ] `scripts/check_channels.py` CI 정착(`.github/workflows/channel-health.yml`): push/PR + 매일 08:00 KST 실행, 실패 채널 요약을 Actions summary로 남김
+- [ ] 에뮬레이터 E2E: 앱 실행 → 채널 선택 → `STATE_READY`(HLS) / 페이지 로드 완료(WebView) → 목록 복귀 → 전체화면 토글까지 자동 수행
+- [ ] **RAM 누수 점검**: 채널 10회 전환 후 `dumpsys meminfo` 증가가 임계 이하인지 확인(매 빌드 필수)
+- [ ] 채널 `status`·`last_checked`가 실제 헬스체크 결과와 일치
+
+### 3단계 — 고정 서명 APK 전달 (까비)
+
+- [ ] 고정 키스토어로 서명한 릴리스 APK 빌드(키는 저장소에 커밋하지 않는다)
+- [ ] `main` 병합 뒤 최종본 1회만 빌드·전달, 버전명은 `x.y.z` + 빌드 번호
+- [ ] 설치·실행·채널 3개 이상 재생 확인 후 사용자에게 전달, `AI/CHANGELOG.md`에 빌드 해시 기록
