@@ -1,8 +1,46 @@
 # 변경 기록 (CHANGELOG)
 
-최신이 위. 형식: `## [단계] 날짜 — 요약` / 담당 / 변경 / 검증
+최신이 위. 형식: `## [버전] 날짜 — 요약` / 담당 / 변경 / 검증
+버전 규칙: **`0.<단계>.<실행번호>`** — 앱 `versionName`(`app/build.gradle.kts`)과 같은 번호를 쓴다.
+(2026-12-17 2단계에서 기존 항목 번호를 이 규칙에 맞춰 다시 매겼다: 0단계 `0.1.0`→`0.0.1`, 1단계 구현 `0.2.0`→`0.1.0`, 1단계 병합 `0.2.1`→`0.1.1`.)
 
-## [0.2.1] 2026-12-17 — 1단계 검수·병합 · debug APK
+## [0.2.0] 2026-12-17 — 2단계 원격 channels.json · 비동기 로딩·새로고침 · 보안 하드닝 · 상태 뱃지
+담당 **까바(@narcion-spec)** · 브랜치 `feat/stage2-remote-catalog-and-hardening`
+
+### 추가
+- **원격 채널 목록** — `data/ChannelRepository.kt`
+  - `https://raw.githubusercontent.com/narcionv-dev/korea-live-tv/main/channels/channels.json`을 `HttpURLConnection`으로 GET(`connectTimeout=3000`, `readTimeout=3000`, 리다이렉트 추적, 2xx만 성공)
+  - 실패(타임아웃·HTTP 오류·연결 실패·JSON 깨짐·빈 목록)하면 내장 `assets/channels.json`으로 폴백하고 사유(`RemoteFailure`)를 남긴다
+  - `TextFetcher`·`CatalogLoader` 인터페이스로 IO를 분리해 JVM 단위 테스트에서 가짜 구현으로 검증
+- **비동기 로딩·새로고침** — `ui/ChannelListViewModel.kt`
+  - `viewModelScope` + `Dispatchers.IO`에서 읽기·파싱. 메인 스레드 네트워크·동기 파싱 제거
+  - 첫 로딩(전체 화면 진행 표시), 새로고침(당겨서/버튼, 목록 유지한 채 진행), 중복 요청 무시
+  - 원격 실패로 내장 사본을 쓰면 목록 위에 사유 한 줄("원격 목록을 받지 못해 내장 사본을 표시합니다 · 응답 시간 초과")
+  - 기준 뱃지: **원격 최신**(초록) / **내장 사본**(회색)
+- **목록 기준 표시** — `ui/ChannelListScreen.kt`: 기준 뱃지, "새로고침" 버튼, `PullToRefreshBox` 당겨서 새로고침, 첫 로딩 화면
+- **상태 뱃지 정리** — `Channel.badgeLabel`: `점검`(주황, 해당 행은 흐리게) / `🔒 로그인 후 재생`(잠금). 뱃지는 행 흐림(alpha 0.5)과 별도로 진하게 그려 이유가 보이게 했다
+- **AndroidManifest**: 변경 없음(권한 `INTERNET`만 유지, `ACCESS_NETWORK_STATE`는 계속 `tools:node="remove"`)
+
+### 변경 (1단계 검수 비차단 개선 4건)
+1. **HLS 자동 재개** — `HlsPlayerController.pause()/resume()`. `onStop`에서 멈춘 뒤 `onResume`에서 `playWhenReady=true`+`play()`로 이어 재생(폴백 WebView 상태에서는 HLS를 건드리지 않고 WebView만 재개). 사용자가 직접 멈춘 경우가 아니라 화면 이탈로 멈춘 경우에만 재개한다(`pausedByHost`)
+2. **WebView 보안 하드닝** — `WebPlayerHost`: `allowFileAccess=false`, `allowContentAccess=false`, `mixedContentMode=MIXED_CONTENT_COMPATIBILITY_MODE` 명시(기존 유지) + `setGeolocationEnabled(false)`
+3. **assets 파싱도 백그라운드** — `ChannelCatalog.load(Context)`(동기) 제거, `ChannelRepository`가 IO 스레드에서 문자열을 읽고 `ChannelCatalog.parse`만 수행
+4. **버전 표기 정합성** — `versionName`을 `0.2.<run>`으로 올려 CHANGELOG `[0.2.0]`과 같은 체계로 맞추고, 위 규칙대로 기존 항목 번호를 정리
+
+### 보강 (폴백·가드)
+- 폴백 토스트·전환은 **액티비티당 1회**(`usingWebFallback`·`fallbackAnnounced`). 오류와 10초 타임아웃이 겹쳐도 두 번 뜨지 않는다
+- 10초 감시 태스크는 `released`·`pausedByHost`면 동작하지 않고, `pause()`에서 콜백을 제거, `resume()`에서 (READY 전이면) 다시 건다 → `onStop`/`onDestroy`와 충돌하지 않는다
+- 폴백 뒤 늦게 도착한 `STATE_READY`는 무시(WebView 위에 로딩이 겹치지 않게)
+
+### 테스트
+- 단위 테스트 **49개 전부 통과**(+20): `ChannelRepositoryTest` 14(원격 성공·타임아웃·HTTP 503·연결 실패·깨진 JSON·빈 JSON·전부 무효 항목·내장까지 실패·예상 밖 예외·타임아웃 3초·2xx 판정·원격 주소·사유 문구), `ChannelListViewModelTest` 6(첫 로딩 비동기·원격 실패 사유 유지·새로고침 반영·새로고침 실패 시 목록 유지·첫 로딩 실패 오류 화면·중복 요청 무시), `ChannelStatusTest` 5(`점검`·잠금 뱃지)
+- `lintDebug` **0 errors · 13 warnings**(의존성 업데이트 제안 8, 의도된 가로 고정 3, `allowBackup` deprecation 1, overdraw 1)
+- `assembleDebug` 성공 — `app-debug.apk` 12,913,836B · `versionName 0.2.1`(versionCode 1) · 권한 `INTERNET`만
+
+### 검증 한계
+- 에뮬레이터·기기가 없어 실기기 동작(원격 목록 표시·새로고침·자동 재개·폴백 토스트)은 까비 E2E에서 확인해야 한다. 원격 주소는 로컬에서 `200`·JSON 파싱 OK 확인
+
+## [0.1.1] 2026-12-17 — 1단계 검수·병합 · debug APK
 담당 **까비(@narcionv-dev)**
 
 ### 변경
@@ -15,7 +53,7 @@
 - 전달본 `downloads/korea-live-tv_v0.1.1-debug.apk`(sha256 `4ded0047…b641627`)
 - 실기기/에뮬레이터 E2E·RAM 측정은 미실시(환경에 기기·emulator·`/dev/kvm` 없음) → 2단계
 
-## [0.2.0] 2026-12-17 — 1단계 Android 골격 · 채널 목록 · WebView+Media3 재생 · 가로/전체화면
+## [0.1.0] 2026-12-17 — 1단계 Android 골격 · 채널 목록 · WebView+Media3 재생 · 가로/전체화면
 담당 **까바(@narcion-spec)** · 브랜치 `feat/stage1-android-skeleton`
 
 ### 추가
@@ -43,7 +81,7 @@
 - 국회방송 HLS 체인 직접 확인: master → variant(`media.m3u8?sid=…`) → segment(`v_*.m4s`, 241KB `video/mp4`) → `init.mp4` 모두 200. UA와 무관하게 200(ExoPlayer 기본 UA 사용 가능)
 - 푸시: `@narcion-spec` 권한이 `read`(push=false)라 `403` — Write 승격 뒤 PR 제출 대기
 
-## [0.1.0] 2026-12-17 — 저장소·AI OFFICE 문서·초기 채널 8개·헬스체크 골격
+## [0.0.1] 2026-12-17 — 저장소·AI OFFICE 문서·초기 채널 8개·헬스체크 골격
 담당 **까비(@narcionv-dev)**
 
 ### 추가

@@ -65,8 +65,20 @@ data class Channel(
     val statusLabel: String
         get() = when (status) {
             ChannelStatus.OK -> "정상"
-            ChannelStatus.CHECK -> "점검 필요"
+            ChannelStatus.CHECK -> "점검"
             ChannelStatus.LOGIN_REQUIRED -> "로그인 후 재생"
+        }
+
+    /**
+     * 목록 행 오른쪽 상태 뱃지 문구. 표시할 것이 없으면 null.
+     * - 잠금(로그인 필요 또는 로그인 가능성) → "로그인 후 재생"
+     * - 점검 필요 → "점검"
+     */
+    val badgeLabel: String?
+        get() = when {
+            showsLock -> "로그인 후 재생"
+            status == ChannelStatus.CHECK -> "점검"
+            else -> null
         }
 
     /** 목록 행 오른쪽에 붙는 방식 표기. */

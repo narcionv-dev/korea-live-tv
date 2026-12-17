@@ -33,8 +33,9 @@ android {
         minSdk = 26
         targetSdk = 35
         // 같은 키로 서명하면 versionCode만 크면 기존 앱 위에 덮어 설치된다.
+        // versionName 규칙: `0.<단계>.<실행번호>` — AI/CHANGELOG.md 항목 번호와 같은 체계를 쓴다.
         versionCode = ciRunNumber
-        versionName = "0.1.$ciRunNumber" + if (ciRunAttempt > 1) ".$ciRunAttempt" else ""
+        versionName = "0.2.$ciRunNumber" + if (ciRunAttempt > 1) ".$ciRunAttempt" else ""
     }
 
     signingConfigs {
@@ -95,6 +96,8 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    // 목록 로딩 ViewModel + Compose 연동
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
 
     // HLS 재생 (국회방송) — Media3 ExoPlayer
     implementation("androidx.media3:media3-exoplayer:1.4.1")
@@ -107,4 +110,6 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // 단위 테스트(JVM)에서는 android.jar의 org.json이 스텁이라 실제 구현체를 쓴다.
     testImplementation("org.json:json:20231013")
+    // ViewModel의 비동기 로딩(코루틴) 테스트
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
 }

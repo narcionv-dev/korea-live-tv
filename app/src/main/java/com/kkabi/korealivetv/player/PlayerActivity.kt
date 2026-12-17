@@ -45,6 +45,12 @@ class PlayerActivity : ComponentActivity() {
     private var web: WebPlayerHost? = null
     private var isFullscreen = false
 
+    /** HLS 실패로 WebView 폴백으로 넘어간 상태. 이후 HLS 재개·중복 폴백을 막는다. */
+    private var usingWebFallback = false
+
+    /** 폴백 토스트를 한 번만 띄우기 위한 표시. */
+    private var fallbackAnnounced = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -108,7 +114,8 @@ class PlayerActivity : ComponentActivity() {
         val controller = HlsPlayerController(
             context = this,
             onReady = {
-                showLoading(false)
+                // 폴백으로 넘어간 뒤 늦게 도착한 READY는 무시한다(WebView 위에 로딩이 겹치지 않게).
+                if (!usingWebFallback) showLoading(false)
             },
             onFallback = { reason -> fallbackToWeb(target, reason) },
         )
@@ -132,9 +139,17 @@ class PlayerActivity : ComponentActivity() {
         host.load(url)
     }
 
-    /** HLS 오류·10초 타임아웃 → `fallbackUrl`을 WebView로 열고 토스트로 알린다. */
+    /**
+     * HLS 오류·10초 타임아웃 → `fallbackUrl`을 WebView로 열고 토스트로 알린다.
+     *
+     * - 폴백은 **액티비티당 한 번**만 한다(오류와 타임아웃이 겹쳐도 토스트·WebView 로드가 두 번 뜨지 않게).
+     * - `onStop`/`onDestroy`로 화면을 떠나는 중이면 아무것도 하지 않는다(해제된 플레이어·뷰를 건드리지 않게).
+     */
     private fun fallbackToWeb(target: Channel, reason: String) {
         if (isDestroyed || isFinishing) return
+        if (usingWebFallback) return
+        usingWebFallback = true
+
         hls?.release()
         hls = null
         contentContainer.removeAllViews()
@@ -144,15 +159,21 @@ class PlayerActivity : ComponentActivity() {
             showLoading(false)
             statusText.text = getString(R.string.fallback_no_url)
             statusText.visibility = View.VISIBLE
-            Toast.makeText(this, R.string.fallback_no_url, Toast.LENGTH_LONG).show()
+            if (!fallbackAnnounced) {
+                fallbackAnnounced = true
+                Toast.makeText(this, R.string.fallback_no_url, Toast.LENGTH_LONG).show()
+            }
             return
         }
 
-        Toast.makeText(
-            this,
-            getString(R.string.fallback_hls_error) + "\n(" + reason + ")",
-            Toast.LENGTH_LONG,
-        ).show()
+        if (!fallbackAnnounced) {
+            fallbackAnnounced = true
+            Toast.makeText(
+                this,
+                getString(R.string.fallback_hls_error) + "\n(" + reason + ")",
+                Toast.LENGTH_LONG,
+            ).show()
+        }
         startWeb(fallbackUrl)
     }
 
@@ -209,12 +230,18 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        web?.resume()
+        // 화면으로 돌아오면 이어서 재생한다. (폴백 WebView 상태에서는 WebView만 재개)
+        if (usingWebFallback) {
+            web?.resume()
+        } else {
+            hls?.resume()
+        }
     }
 
     override fun onStop() {
         // 화면을 벗어나면 재생을 멈춘다(백그라운드 오디오·메모리 점유 방지).
-        hls?.pause()
+        // HLS는 10초 감시도 함께 멈춰, 백그라운드에서 폴백이 터지지 않게 한다.
+        if (!usingWebFallback) hls?.pause()
         super.onStop()
     }
 

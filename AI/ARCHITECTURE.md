@@ -23,15 +23,17 @@
 ```
 app/src/main/
 ├─ java/com/kkabi/korealivetv/
-│  ├─ MainActivity.kt          # 채널 목록(Compose) 시작 화면
-│  ├─ data/Channel.kt          # 모델 + ChannelMode(HLS·WEBVIEW) + ChannelStatus(ok·check·login_required)
-│  ├─ data/ChannelCatalog.kt   # assets/channels.json 파싱 (2단계에서 원격 JSON 추가)
+│  ├─ MainActivity.kt          # 채널 목록(Compose) 시작 화면 · ChannelRepository 준비
+│  ├─ data/Channel.kt          # 모델 + ChannelMode(HLS·WEBVIEW) + ChannelStatus(ok·check·login_required) + 상태 뱃지
+│  ├─ data/ChannelCatalog.kt   # channels.json 파싱(순수 함수: 문자열 → Catalog)
+│  ├─ data/ChannelRepository.kt# 원격 channels.json(3초 타임아웃) → 실패 시 assets 폴백 · CatalogSource·RemoteFailure
 │  ├─ data/ChannelGrouping.kt  # 분류별 묶기
+│  ├─ ui/ChannelListViewModel.kt # 백그라운드 로딩·새로고침·화면 상태(CatalogUiState)
 │  ├─ player/PlayerActivity.kt # 모드 분기: HLS=Media3 PlayerView / webview=WebView, 가로고정·전체화면
-│  ├─ player/HlsPlayerController.kt # Media3 ExoPlayer, STATE_READY 감지, 10초 감시, 실패 시 폴백 콜백
+│  ├─ player/HlsPlayerController.kt # Media3 ExoPlayer, STATE_READY 감지, 10초 감시, 실패 시 폴백 콜백, pause/resume
 │  ├─ player/FallbackGuard.kt  # 폴백 판단 상태 기계(단위테스트)
-│  ├─ player/WebPlayerHost.kt  # WebView 설정(JS·DOM storage·미디어 재생), 전체화면 처리
-│  └─ ui/ChannelListScreen.kt  # 목록 UI·상태 표시
+│  ├─ player/WebPlayerHost.kt  # WebView 설정(JS·DOM storage·미디어 재생·파일 접근 차단), 전체화면 처리
+│  └─ ui/ChannelListScreen.kt  # 목록 UI·기준 뱃지·새로고침·상태 표시
 └─ assets/channels.json        # 내장 폴백 (channels/channels.json 사본)
 ```
 
@@ -42,7 +44,8 @@ app/src/main/
   - `mode: "webview"` → WebView로 `streamUrl` 로드. `javaScriptEnabled`, `domStorageEnabled`, `mediaPlaybackRequiresUserGesture=false`, 쿠키 허용, 전체화면은 `WebChromeClient.onShowCustomView`로 처리.
 - **가로·전체화면**: 재생 화면은 가로 고정(센서 회전 허용) + 전체화면 토글. 목록 화면은 세로.
 - **상태 처리**: `status`가 `check`인 채널은 목록에서 흐리게/숨김, `login_required`는 잠금 아이콘 + "웹에서 로그인" 안내.
-- **원격 JSON**: `https://raw.githubusercontent.com/narcionv-dev/korea-live-tv/main/channels/channels.json` (실패 시 `assets/channels.json`).
+- **원격 JSON**: `https://raw.githubusercontent.com/narcionv-dev/korea-live-tv/main/channels/channels.json`을 백그라운드에서 3초 타임아웃으로 읽고, 실패하면 `assets/channels.json`. 목록 상단에 기준(원격 최신/내장 사본)과 실패 사유를 표시한다.
+- **버전 표기**: `versionName = 0.<단계>.<실행번호>` (예: 2단계 첫 빌드 `0.2.1`) — `AI/CHANGELOG.md` 항목 번호와 같은 체계.
 - **뒤로가기**: 재생 중 뒤로가기 → WebView `canGoBack` 우선, 없으면 목록으로.
 
 ---
@@ -61,11 +64,12 @@ app/src/main/
 
 ### 2단계 — 원격 JSON · 헬스체크 CI · 자동 재생 E2E · RAM 누수 점검 (까비 주도, 까바 협업)
 
-- [ ] 앱이 원격 `channels.json`을 읽고, 실패 시 내장 사본으로 폴백(타임아웃 3초)
+- [x] 앱이 원격 `channels.json`을 읽고, 실패 시 내장 사본으로 폴백(타임아웃 3초) — 까바 구현, 목록에 기준 표시·새로고침 포함
 - [ ] `scripts/check_channels.py` CI 정착(`.github/workflows/channel-health.yml`): push/PR + 매일 08:00 KST 실행, 실패 채널 요약을 Actions summary로 남김
 - [ ] 에뮬레이터 E2E: 앱 실행 → 채널 선택 → `STATE_READY`(HLS) / 페이지 로드 완료(WebView) → 목록 복귀 → 전체화면 토글까지 자동 수행
 - [ ] **RAM 누수 점검**: 채널 10회 전환 후 `dumpsys meminfo` 증가가 임계 이하인지 확인(매 빌드 필수)
 - [ ] 채널 `status`·`last_checked`가 실제 헬스체크 결과와 일치
+- [x] 1단계 검수 비차단 개선 4건(HLS 자동 재개 · WebView 파일 접근 차단 · assets 파싱 백그라운드 · 버전 표기 정합성) — 까바
 
 ### 3단계 — 고정 서명 APK 전달 (까비)
 

@@ -4,6 +4,68 @@
 
 ---
 
+## Task (2026-12-17, 2단계) — **원격 channels.json · 비동기 로딩·새로고침 · 검수 개선 4건 · 상태 뱃지** (구현 완료 · PR #2 검수 대기)
+담당 **까바(@narcion-spec)** · 기준 `main` `dee301d` · 브랜치 `feat/stage2-remote-catalog-and-hardening` · `main` 직접 푸시 없이 PR 제출
+
+### Goal
+앱이 저장소의 **원격 `channels.json`** 을 읽어 최신 채널 구성을 쓰고, 원격이 안 되면 내장 사본으로 조용히 폴백한다. 목록 로딩·새로고침은 모두 백그라운드에서 돌고, 화면은 지금 보고 있는 목록이 **원격 최신인지 내장 사본인지** 알려 준다. 함께 1단계 검수에서 나온 비차단 개선 4건과 폴백·상태 뱃지를 다듬는다.
+
+### Scope
+- 원격 `channels.json` 연동 — `https://raw.githubusercontent.com/narcionv-dev/korea-live-tv/main/channels/channels.json`, `connectTimeout=3000`·`readTimeout=3000`, 실패/빈 목록이면 `assets/channels.json` 폴백
+- `MainActivity`/`ChannelListScreen`: 첫 비동기 로딩, 새로고침(당겨서/버튼), 기준(원격 최신/내장 사본) 표시, 메인 스레드 네트워크·동기 파싱 제거
+- 1단계 검수 개선 4건: HLS `onStop`→`onResume` 자동 재개 / `WebPlayerHost` `allowFileAccess=false`·`allowContentAccess=false`·`MIXED_CONTENT_COMPATIBILITY_MODE` / `assets` 파싱도 백그라운드 / `versionName`–`CHANGELOG` 버전 표기 정합
+- 상태 뱃지·폴백: `점검`(흐리게)·`🔒 로그인 후 재생` 시인성, 폴백 토스트 1회 보장, 10초 가드와 `onStop`/`onDestroy` 충돌 방지
+- 권한 `INTERNET`만 유지(`ACCESS_NETWORK_STATE` 제거 유지)
+
+### Acceptance Criteria
+- [x] 원격 JSON 성공 시 원격 목록을 쓴다(기준 “원격 최신”)
+- [x] 타임아웃·HTTP 오류·연결 실패·깨진 JSON·빈 목록 → 내장 사본(기준 “내장 사본” + 사유)
+- [x] 앱 시작·새로고침 모두 백그라운드에서 읽기·파싱(메인 스레드 IO 0)
+- [x] 1단계 검수 개선 4건 반영(HLS 자동 재개 · WebView 파일 접근 차단 · assets 파싱 백그라운드 · 버전 표기)
+- [x] `check` 뱃지 “점검” + 흐리게, `login_required`/힌트 채널 “🔒 로그인 후 재생” 뱃지
+- [x] 폴백 토스트·WebView 전환은 액티비티당 1회, 10초 가드가 `pause`/`release`와 충돌하지 않음
+- [x] 단위 테스트 보강 후 `testDebugUnitTest assembleDebug` 성공
+- [x] `lintDebug` 0 errors
+- [x] `AI/CURRENT_TASK.md`·`AI/CHANGELOG.md`·`AI/ARCHITECTURE.md`·`AI/TECHNICAL.md` 갱신
+- [ ] PR #2 제출 — 제출 결과는 아래 Final Result
+- [ ] 실기기 E2E(원격 목록·새로고침·자동 재개·폴백 토스트·RAM) — 까비
+
+### 구현 요약 (까바, 2026-12-17)
+
+| 항목 | 결정 |
+| --- | --- |
+| 원격 읽기 | `data/ChannelRepository.kt` — `HttpURLConnection` GET(3초/3초, 리다이렉트 추적, 2xx만 성공). `TextFetcher`·`CatalogLoader` 인터페이스로 IO를 분리해 단위 테스트 |
+| 폴백 규칙 | 성공 판정 = 2xx + `channels` 1개 이상. 실패 사유를 `RemoteFailure`(TIMEOUT/HTTP_ERROR/INVALID_JSON/EMPTY/NETWORK)로 남기고 `assets`로 폴백. 내장까지 비었을 때만 예외 → 오류 화면 |
+| 비동기 로딩 | `ui/ChannelListViewModel.kt` — `viewModelScope` + `Dispatchers.IO`. 첫 로딩/새로고침 상태 분리, 진행 중 새로고침 무시, 새로고침 실패 시 기존 목록 유지 |
+| 기준 표시 | 상단 뱃지 `원격 최신`(초록)/`내장 사본`(회색) + 폴백 사유 한 줄. 새로고침은 `PullToRefreshBox`(당겨서) + “새로고침” 버튼 |
+| 상태 뱃지 | `Channel.badgeLabel` — `점검`(주황)/`🔒 로그인 후 재생`(잠금). 이름·방식만 흐리게(alpha 0.5), 뱃지는 진하게 |
+| HLS 자동 재개 | `HlsPlayerController.pause()/resume()` — `pause`에서 10초 감시 취소, `resume`에서 `playWhenReady=true`+`play()`, READY 전이면 감시 재가동. 폴백 상태에선 HLS 미개입 |
+| 폴백 1회 보장 | `PlayerActivity` `usingWebFallback`·`fallbackAnnounced` — 오류와 타임아웃이 겹쳐도 토스트·WebView 로드 1회, 폴백 뒤 늦은 READY 무시 |
+| WebView 하드닝 | `allowFileAccess=false`, `allowContentAccess=false`, `mixedContentMode=MIXED_CONTENT_COMPATIBILITY_MODE`, `setGeolocationEnabled(false)` |
+| 버전 | `versionName = 0.2.<run>` (로컬 `0.2.1`). `AI/CHANGELOG.md`를 같은 규칙(`0.<단계>.<run>`)으로 재번호 |
+
+파일: 신규 `app/src/main/java/com/kkabi/korealivetv/{data/ChannelRepository.kt, ui/ChannelListViewModel.kt}` · 수정 `MainActivity.kt`·`data/Channel.kt`·`data/ChannelCatalog.kt`·`ui/ChannelListScreen.kt`·`player/{PlayerActivity,HlsPlayerController,WebPlayerHost}.kt`·`res/values/strings.xml`·`app/build.gradle.kts` · 테스트 신규 `ChannelRepositoryTest.kt`·`ChannelListViewModelTest.kt`
+
+### Test Result (2026-12-17 20:36 KST · 로컬 빌드)
+
+환경: Temurin JDK 17.0.21.1 · Gradle 8.9 · AGP 8.7.3 · Kotlin 2.0.21 · Android SDK 35 / build-tools 35.0.0 · 램 4GB(데몬 `-Xmx1300m`로 낮춰 `assembleDebug`·`lintDebug` 분리 실행)
+
+- `./gradlew testDebugUnitTest` → **BUILD SUCCESSFUL**, 단위 테스트 **49개 전부 통과**(실패·건너뜀 0)
+  - `ChannelRepositoryTest` 14 — 원격 성공/타임아웃/HTTP 503/연결 실패/깨진 JSON/빈 JSON/전부 무효 항목/내장까지 실패/예상 밖 예외/3초 타임아웃 상수/2xx 판정/원격 주소/사유 문구
+  - `ChannelListViewModelTest` 6 — 첫 로딩 비동기(시작 시 로딩 상태)·원격 실패 사유 유지·새로고침 반영·새로고침 실패 시 목록 유지·첫 로딩 실패 시 오류 화면·로딩 중 중복 요청 무시
+  - 기존 29개(`ChannelParsingTest` 6·`ChannelDataTest` 6·`ChannelStatusTest` 5(뱃지 포함)·`ChannelGroupingTest` 4·`FallbackGuardTest` 8) 유지
+- `./gradlew assembleDebug` → **BUILD SUCCESSFUL** — `app/build/outputs/apk/debug/app-debug.apk` **12,913,836B**, `versionName 0.2.1`(versionCode 1), `minSdk 26`/`targetSdk 35`, 권한 **`INTERNET`만**(+ 자동 생성 `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`) — `ACCESS_NETWORK_STATE` 없음
+- `./gradlew lintDebug` → **0 errors, 13 warnings**(의존성 업데이트 제안 8, 의도된 가로 고정 3, `allowBackup` deprecation 1, overdraw 1)
+- Kotlin 컴파일 경고 0
+- 원격 주소 직접 확인: `curl` → **HTTP 200 · 4,255B · 0.15s**, `version 1`·8채널, 로컬 `channels/channels.json`과 내용 동일
+- **미실시(환경 한계)**: 에뮬레이터·기기가 없어 앱 화면(원격 최신 뱃지·새로고침·내장 폴백 안내), HLS 일시정지 후 자동 재개, 폴백 토스트 1회, 채널 10회 전환 RAM은 실기기 확인이 필요하다 → 까비 E2E
+- 주의: 4GB 램에서 `assembleDebug`·`lintDebug`를 한 번에 돌리면 Gradle 데몬이 OOM으로 죽는다(`hs_err_pid*.log`). 나눠 실행하거나 데몬 힙을 낮춰야 한다(`AI/TECHNICAL.md` §2 참고)
+
+### Final Result
+- 구현·자체 검증 완료(49/49 테스트, lint 0 errors, APK `0.2.1`). 커밋·PR #2 제출 결과는 아래에 덧붙인다.
+
+---
+
 ## Task (2026-12-17, 1단계) — **Android 골격 · WebView+Media3 · 가로/전체화면 · 채널 목록** (완료 · 검수·병합 · debug APK)
 담당 **까바(@narcion-spec)** · 기준 `main`(0단계 커밋) · 브랜치 `feat/stage1-android-skeleton` · `main` 직접 푸시 없이 PR 제출
 

@@ -1,6 +1,5 @@
 package com.kkabi.korealivetv.data
 
-import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -14,24 +13,18 @@ data class Catalog(
 }
 
 /**
- * 채널 목록을 읽는다.
+ * `channels.json` 파싱만 담당한다(순수 함수).
  *
- * 1단계에서는 앱에 내장한 `assets/channels.json`(= `channels/channels.json` 사본)만 읽는다.
- * 원격 JSON 읽기는 2단계(까비)에서 이 클래스에 추가한다.
+ * 파일·네트워크 읽기는 [ChannelRepository]가 맡고, 이 객체는 문자열 → [Catalog] 변환만 한다.
+ * 파싱은 IO가 아니지만 목록이 커질 수 있어 호출부(ViewModel)가 백그라운드에서 부른다.
  */
 object ChannelCatalog {
 
     const val ASSET_FILE = "channels.json"
 
-    /** 2단계에서 쓸 원격 주소. 지금은 참고용 상수만 둔다. */
+    /** 앱이 읽는 원격 주소(저장소 `main`의 채널 원본). */
     const val REMOTE_URL =
         "https://raw.githubusercontent.com/narcionv-dev/korea-live-tv/main/channels/channels.json"
-
-    /** 앱 시작 시 호출. 파일이 없거나 JSON이 깨졌으면 예외를 그대로 던진다(호출부가 화면에 표시). */
-    fun load(context: Context): Catalog {
-        val json = context.assets.open(ASSET_FILE).bufferedReader(Charsets.UTF_8).use { it.readText() }
-        return parse(json)
-    }
 
     /**
      * JSON 문자열을 [Catalog]로 바꾼다.

@@ -37,15 +37,17 @@ class ChannelStatusTest {
         assertFalse(channel.isDimmed)
         assertFalse(channel.showsLock)
         assertEquals("정상", channel.statusLabel)
+        assertNull(channel.badgeLabel)
     }
 
     @Test
-    fun `check는 흐리게 표시한다`() {
+    fun `check는 흐리게 표시하고 점검 뱃지를 단다`() {
         val channel = channel(ChannelStatus.CHECK)
 
         assertTrue(channel.isDimmed)
         assertFalse(channel.showsLock)
-        assertEquals("점검 필요", channel.statusLabel)
+        assertEquals("점검", channel.statusLabel)
+        assertEquals("점검", channel.badgeLabel)
     }
 
     @Test
@@ -55,14 +57,16 @@ class ChannelStatusTest {
         assertFalse(channel.isDimmed)
         assertTrue(channel.showsLock)
         assertTrue(channel.statusLabel.contains("로그인"))
+        assertEquals("로그인 후 재생", channel.badgeLabel)
     }
 
     @Test
-    fun `로그인 가능성 힌트만 있어도 잠금 표시한다`() {
+    fun `로그인 가능성 힌트만 있어도 잠금 뱃지를 단다`() {
         val channel = channel(ChannelStatus.OK, requiresLoginHint = true)
 
         assertTrue(channel.showsLock)
         assertFalse(channel.isDimmed)
+        assertEquals("로그인 후 재생", channel.badgeLabel)
     }
 
     @Test
