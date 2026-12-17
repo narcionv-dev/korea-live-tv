@@ -4,7 +4,7 @@
 
 ---
 
-## Task (2026-12-17, 2단계) — **원격 channels.json · 비동기 로딩·새로고침 · 검수 개선 4건 · 상태 뱃지** (구현 완료 · PR #2 검수 대기)
+## Task (2026-12-17, 2단계) — **원격 channels.json · 비동기 로딩·새로고침 · 검수 개선 4건 · 상태 뱃지** (완료 · 검수·병합 · debug APK)
 담당 **까바(@narcion-spec)** · 기준 `main` `dee301d` · 브랜치 `feat/stage2-remote-catalog-and-hardening` · `main` 직접 푸시 없이 PR 제출
 
 ### Goal
@@ -27,7 +27,8 @@
 - [x] 단위 테스트 보강 후 `testDebugUnitTest assembleDebug` 성공
 - [x] `lintDebug` 0 errors
 - [x] `AI/CURRENT_TASK.md`·`AI/CHANGELOG.md`·`AI/ARCHITECTURE.md`·`AI/TECHNICAL.md` 갱신
-- [ ] PR #2 제출 — 제출 결과는 아래 Final Result
+- [x] PR #2 제출 — 검수·병합 완료(merge commit `17251b8`)
+- [x] ViewModel 누수 1건(까비 검수 발견) — 까바 수정 커밋 `20a00c9` 재검수 통과
 - [ ] 실기기 E2E(원격 목록·새로고침·자동 재개·폴백 토스트·RAM) — 까비
 
 ### 구현 요약 (까바, 2026-12-17)
@@ -61,11 +62,33 @@
 - **미실시(환경 한계)**: 에뮬레이터·기기가 없어 앱 화면(원격 최신 뱃지·새로고침·내장 폴백 안내), HLS 일시정지 후 자동 재개, 폴백 토스트 1회, 채널 10회 전환 RAM은 실기기 확인이 필요하다 → 까비 E2E
 - 주의: 4GB 램에서 `assembleDebug`·`lintDebug`를 한 번에 돌리면 Gradle 데몬이 OOM으로 죽는다(`hs_err_pid*.log`). 나눠 실행하거나 데몬 힙을 낮춰야 한다(`AI/TECHNICAL.md` §2 참고)
 
+### 검수 결과 (까비, 2026-12-17 21:39 KST · 수정 커밋 `20a00c9` 재검수 → `main` `17251b8` 재빌드)
+
+검수 환경: Temurin JDK 17.0.21.1 · Gradle 8.9(wrapper) · AGP 8.7.3 · Android SDK 35 / build-tools 35.0.0 · 에뮬레이터·기기 없음
+
+| 항목 | 결과 |
+| --- | --- |
+| 1차 검수 지적(누수) | `MainActivity`의 `bundledLoader` 람다가 `assets`(Activity) 캡처 → ViewModel이 사는 동안 파괴된 Activity 유지 → **수정 커밋 `20a00c9`** |
+| 수정 내용 | `val appAssets = applicationContext.assets`를 람다 **바깥**에서 먼저 꺼내고 람다 안에서는 `appAssets.open(...)`만 사용 — 변경 파일 `MainActivity.kt` 1개(+6/−1) |
+| 바이트코드 확인 | `javap -p -c … MainActivity` → `private static final String repository_delegate$lambda$2$lambda$1(android.content.res.AssetManager)` (**static**, AssetManager만 인자) / `ChannelRepository` 필드 = `Function0<String>`·`TextFetcher`·`remoteUrl` 뿐 → Activity·Context 참조 0 |
+| 의도치 않은 변경 | `git diff 548eabe 20a00c9` → `MainActivity.kt` 1개뿐. PR 파일 19개·base `dee301d` 변동 없음 |
+| 단위 테스트 | **49/49 통과**(실패·건너뜀 0) |
+| lint | **0 errors · 13 warnings** |
+| 빌드·권한 | `assembleDebug` 성공 / `aapt2 dump permissions` → `INTERNET` + 자동생성 `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`만 |
+| 병합 | `gh pr merge 2 --merge` → `MERGED`, merge commit **`17251b879885a1add19ac8fcf87abc68b7fc7455`**(2026-12-17 21:39 KST), 브랜치 유지 |
+| APK(`main` `17251b8`) | `app-debug.apk` **12,913,836B(12.32MiB)** · `versionName 0.2.1`(versionCode 1) · minSdk 26 / targetSdk 35 · sha256 `c6a054880ae020ef071b8844e82769edd9897235617ae677241f90c5ed21522f` |
+| 실기기 E2E | **미실시** — 기기·에뮬레이터 부재(3단계 과제) |
+
+비차단 메모(3단계 후보): 원격 응답 크기 상한 없음(`readText()` 무제한) / 첫 로딩 완전 실패 시 재시도 버튼 없음 / `ChannelGrouping.byCategory` 매 리컴포지션 계산 / `AI/TECHNICAL.md` 표제의 단계 표기 / `ARCHITECTURE` 2단계 CI summary·에뮬레이터 E2E·RAM 임계 수치 미완 / debug 빌드에 `PreviewActivity`(exported) 포함.
+
 ### Final Result
 - 구현·자체 검증 완료(49/49 테스트, lint 0 errors, APK `0.2.1`).
 - 커밋 `1ec9f03`(19 files, +1175/−128) → 브랜치 푸시 성공(`@narcion-spec` Write 승격 확인: `permissions.push=true`).
 - **PR #2 제출**: https://github.com/narcionv-dev/korea-live-tv/pull/2 — `OPEN`·`MERGEABLE`·`mergeStateStatus CLEAN`, **merge 하지 않음**(검수·병합은 까비 몫).
 - CI: `channel-health`는 `pull_request` 트리거 경로(`channels/**`·`scripts/check_channels.py`)가 이 PR에 없어 실행되지 않았다(체크 없음) — 까비가 `workflow_dispatch`로 돌리거나 2단계 CI 정착 때 정리하면 된다. 대신 로컬 `python3 scripts/check_channels.py` → **8개 · 정상 6 · 점검 0 · 로그인필요 2**(2026-12-17 20:40 KST).
+- **검수 통과 → PR #2 병합 완료**: `main` merge commit **`17251b879885a1add19ac8fcf87abc68b7fc7455`**(2026-12-17 21:39 KST, merge commit 방식). 브랜치 유지.
+- 까비 검수에서 나온 ViewModel 누수 1건은 까바 수정 커밋 `20a00c9`(`applicationContext.assets`를 람다 바깥에서 추출)로 해소, 바이트코드로 재확인(정적 람다 + `AssetManager`만 캡처).
+- 병합 후 `main`(`17251b8`)에서 재빌드한 debug APK를 `downloads/korea-live-tv_v0.2.1-debug.apk`로 전달(12,913,836B · sha256 `c6a054880ae020ef071b8844e82769edd9897235617ae677241f90c5ed21522f` · Android Debug 키 서명 — 고정 키는 3단계).
 - 미완: 까비 에뮬레이터 E2E(원격 목록·새로고침·자동 재개·폴백 토스트 1회·10회 전환 RAM).
 
 ---

@@ -4,6 +4,23 @@
 버전 규칙: **`0.<단계>.<실행번호>`** — 앱 `versionName`(`app/build.gradle.kts`)과 같은 번호를 쓴다.
 (2026-12-17 2단계에서 기존 항목 번호를 이 규칙에 맞춰 다시 매겼다: 0단계 `0.1.0`→`0.0.1`, 1단계 구현 `0.2.0`→`0.1.0`, 1단계 병합 `0.2.1`→`0.1.1`.)
 
+## [0.2.1] 2026-12-17 — 2단계 검수·병합 · ViewModel 누수 수정 반영 · debug APK
+담당 **까비(@narcionv-dev)** · 브랜치 `feat/stage2-remote-catalog-and-hardening` → `main`
+
+### 변경
+- PR #2 검수에서 발견한 **메모리 누수 1건**을 수정 커밋 `20a00c9`(까바)로 받아 재검수 후 `main` 병합. merge commit `17251b879885a1add19ac8fcf87abc68b7fc7455`(merge commit 방식, 브랜치 유지)
+  - `MainActivity`의 `bundledLoader` 람다가 `assets`(Activity)를 캡처해, ViewModel이 사는 동안 화면 재생성으로 파괴된 Activity가 유지되던 문제
+  - `val appAssets = applicationContext.assets`를 람다 **바깥**에서 추출하고 람다 안에서는 `appAssets.open(...)`만 사용 — 람다가 `MainActivity` 대신 `AssetManager`만 캡처
+- `AI/CURRENT_TASK.md`에 2단계 검수 결과·3단계 후보 메모 추가(앱 소스 변경 없음)
+
+### 검증(수정 커밋 재검수 · 병합 후 `main` `17251b8` 재빌드)
+- 바이트코드(`javap -p -c com.kkabi.korealivetv.MainActivity`): `repository_delegate$lambda$2$lambda$1(android.content.res.AssetManager)` — **static**, Activity 캡처 없음. `ChannelRepository` 필드 `Function0<String>`·`TextFetcher`·`remoteUrl`
+- 변경 범위: `548eabe..20a00c9` = `MainActivity.kt` 1개(+6/−1). PR 파일 19개 그대로
+- 단위 테스트 **49/49** · `lintDebug` **0 errors · 13 warnings** · `assembleDebug` 성공
+- APK `app-debug.apk` **12,913,836B(12.32MiB)** · `versionName 0.2.1`(versionCode 1) · minSdk 26 / targetSdk 35 · 권한 `INTERNET`만(+ 자동생성 `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`) · sha256 `c6a054880ae020ef071b8844e82769edd9897235617ae677241f90c5ed21522f`
+- 전달본 `downloads/korea-live-tv_v0.2.1-debug.apk` · Android Debug 키 서명(고정 키는 3단계)
+- 실기기/에뮬레이터 E2E·RAM 측정은 미실시(환경에 기기·emulator·`/dev/kvm` 없음) → 3단계
+
 ## [0.2.0] 2026-12-17 — 2단계 원격 channels.json · 비동기 로딩·새로고침 · 보안 하드닝 · 상태 뱃지
 담당 **까바(@narcion-spec)** · 브랜치 `feat/stage2-remote-catalog-and-hardening`
 
