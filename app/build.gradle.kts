@@ -24,6 +24,19 @@ val useFixedSigning = fixedSigningStorePath != null &&
     fixedSigningStorePassword != null &&
     fixedSigningKeyAlias != null
 
+// release 빌드 설정 스위치 — 기본값은 "릴리스답게"(R8 축소·난독화 켜짐).
+//  · -PkkabiReleaseMinify=false          : R8 없이 release 빌드(문제 생긴 빌드의 긴급 대비)
+//  · -PkkabiReleaseDebugSign=true        : 고정 키가 없을 때 release를 debug 키로 서명(기기 설치·확인용)
+fun gradleSwitch(name: String, envName: String, default: Boolean): Boolean =
+    (providers.gradleProperty(name).orNull ?: System.getenv(envName))
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?.toBooleanStrictOrNull()
+        ?: default
+
+val releaseMinify = gradleSwitch("kkabiReleaseMinify", "KKABI_RELEASE_MINIFY", true)
+val releaseDebugSign = gradleSwitch("kkabiReleaseDebugSign", "KKABI_RELEASE_DEBUG_SIGN", false)
+
 android {
     namespace = "com.kkabi.korealivetv"
     compileSdk = 35
@@ -35,7 +48,7 @@ android {
         // 같은 키로 서명하면 versionCode만 크면 기존 앱 위에 덮어 설치된다.
         // versionName 규칙: `0.<단계>.<실행번호>` — AI/CHANGELOG.md 항목 번호와 같은 체계를 쓴다.
         versionCode = ciRunNumber
-        versionName = "0.2.$ciRunNumber" + if (ciRunAttempt > 1) ".$ciRunAttempt" else ""
+        versionName = "0.3.$ciRunNumber" + if (ciRunAttempt > 1) ".$ciRunAttempt" else ""
     }
 
     signingConfigs {
@@ -59,10 +72,15 @@ android {
             }
         }
         release {
-            isMinifyEnabled = false
+            // R8 축소·난독화. keep 규칙은 app/proguard-rules.pro (앱 코드·Media3·Compose·WebView·org.json).
+            isMinifyEnabled = releaseMinify
+            isShrinkResources = releaseMinify
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (useFixedSigning) {
-                signingConfig = signingConfigs.getByName("kkabi")
+            signingConfig = when {
+                useFixedSigning -> signingConfigs.getByName("kkabi")
+                // 고정 키가 없을 때만, 요청 시에만 debug 키로 서명한다(기본은 unsigned).
+                releaseDebugSign -> signingConfigs.getByName("debug")
+                else -> null
             }
         }
     }

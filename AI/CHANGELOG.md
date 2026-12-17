@@ -4,6 +4,39 @@
 버전 규칙: **`0.<단계>.<실행번호>`** — 앱 `versionName`(`app/build.gradle.kts`)과 같은 번호를 쓴다.
 (2026-12-17 2단계에서 기존 항목 번호를 이 규칙에 맞춰 다시 매겼다: 0단계 `0.1.0`→`0.0.1`, 1단계 구현 `0.2.0`→`0.1.0`, 1단계 병합 `0.2.1`→`0.1.1`.)
 
+## [0.3.0] 2026-12-17 — 3단계 릴리스 준비 · R8 축소·고정 서명 점검 · 2단계 메모 반영 · CI summary 보완
+담당 **까바(@narcion-spec)** · 브랜치 `feat/stage3-release-prep`
+
+### 추가
+- **릴리스 빌드 설정** — `app/build.gradle.kts`
+  - `versionName = 0.3.<GITHUB_RUN_NUMBER>`(+ 재실행 시 `.<attempt>`), `versionCode` = run number (기존 규칙 유지)
+  - release: `isMinifyEnabled = true`·`isShrinkResources = true` 기본. 크기 **9.21MB → 2.47MB(약 73% 감소)**
+  - 서명 우선순위: 고정 키(`-PkkabiSigning*`/환경변수) → `-PkkabiReleaseDebugSign=true`일 때 Android Debug 키 → 없으면 **unsigned**(debug 키로 만든 릴리스가 실수로 나가지 않게)
+  - 비상 스위치 `-PkkabiReleaseMinify=false`: R8 없이 release 빌드
+- **ProGuard/R8 규칙** — `app/proguard-rules.pro`: 앱 패키지 이름 보존, Activity/Application/Parcelable, Media3(`exoplayer`·`extractor`·`common` public/protected), Compose runtime, WebView 콜백, `org.json`, `keepattributes`(Signature/Annotations/LineNumberTable). 리플렉션 사용 0건(`Class.forName`·`getDeclared*`·Gson/Moshi 없음) 확인 후 작성
+- **원격 응답 크기 상한** — `UrlConnectionTextFetcher.readLimited()`·`ChannelRepository.MAX_RESPONSE_CHARS = 256 * 1024`, `RemoteFailureKind.TOO_LARGE`("받은 목록이 너무 큼"). 상한을 넘는 순간 읽기를 멈춰 거대 응답으로 메모리를 잡지 않는다
+- **첫 로딩 실패 시 `다시 시도`** — `ChannelListErrorScreen(message, onRetry)` + `R.string.list_error_retry`
+- **WebView 메인 프레임 오류 안내** — `WebPlayerHost`의 `onReceivedError`/`onReceivedHttpError`(메인 프레임만) → `PlayerActivity`가 로딩을 멈추고 토스트·상태줄로 1회 안내(`R.string.player_web_error`). 하위 리소스(광고·이미지) 실패는 무시
+- **CI summary 보완본** — `drafts/korea-live-tv-channel-health.yml`(워크플로 경로에 푸시 불가: GitHub App `workflows` 권한 없음 → 403): `$GITHUB_STEP_SUMMARY`에 요약·실패 채널 표·전체 채널 접기, `::warning::` 어노테이션, `health.txt/json` 아티팩트, 수동 `strict` 입력. 실패 채널이 있어도 워크플로는 성공(기존 정책 유지)
+
+### 변경
+- `ChannelListScreen`: `remember(state.channels)`로 `ChannelGrouping.byCategory` 결과 캐시(매 리컴포지션 계산 제거)
+- 2단계 검수 메모 중 "debug 빌드 PreviewActivity(exported)" 항목은 저장소에 `PreviewActivity`가 없어(소스·매니페스트 모두) 이미 해소 — 추가 조치 없음
+
+### 테스트
+- 단위 테스트 **54/54 통과**(+5): 응답 상한 초과 폴백·상한 이하 그대로 읽기·초과 예외·상한 상수(256K)·assets가 상한보다 작음
+- `lintDebug` **0 errors · 13 warnings** · `lintVitalRelease` 통과
+- `assembleDebug` 성공 — `app-debug.apk` 12,914,712B · `versionName 0.3.1` · 권한 `INTERNET`만
+- `assembleRelease` 성공 — clean + `--no-build-cache` 전체 실행(2m14s) · `app-release-unsigned.apk` **2,470,828B** · `INTERNET`만 · `assets/channels.json` 포함
+- 고정 키 서명 경로: 테스트 키스토어로 빌드 → `apksigner verify` **v1+v2** 서명 확인(테스트 키는 빌드 후 폐기)
+- `-PkkabiReleaseDebugSign=true` 빌드 2,479,020B(Android Debug 인증서, 기기 확인용)
+- R8 산출물 `dexdump`: 앱 클래스·`ExoPlayer`·`HlsMediaSource`·Compose runtime 유지, `Missing class` 경고 0건, `mapping.txt` 28MB
+- CI summary 스크립트: 실제 `health.json`·실패 채널·파일 없음 3가지 케이스 로컬 실행 확인
+
+### 검증 한계
+- 기기·에뮬레이터가 없어 R8 릴리스 APK의 실제 실행·재생, `다시 시도`·WebView 오류 안내 화면, 채널 10회 전환 RAM 측정은 미실시 → 까비 E2E(3단계)
+- 4GB 환경에서 기본 설정(`-Xmx2g`·parallel)로 `assembleRelease`를 돌리면 native OOM(CodeHeap 확장 실패). `--max-workers=1 --no-parallel -Dkotlin.compiler.execution.strategy=in-process -Xmx1100m -XX:ReservedCodeCacheSize=192m -XX:+UseSerialGC`로는 통과(`AI/TECHNICAL.md` §2)
+
 ## [0.2.1] 2026-12-17 — 2단계 검수·병합 · ViewModel 누수 수정 반영 · debug APK
 담당 **까비(@narcionv-dev)** · 브랜치 `feat/stage2-remote-catalog-and-hardening` → `main`
 

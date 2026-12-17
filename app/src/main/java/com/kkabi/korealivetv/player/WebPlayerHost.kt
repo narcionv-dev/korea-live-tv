@@ -7,6 +7,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -26,6 +29,8 @@ class WebPlayerHost(
     private val onProgress: (Int) -> Unit = {},
     private val onPageFinished: () -> Unit = {},
     private val onFullscreenChanged: (Boolean) -> Unit = {},
+    /** 메인 페이지를 열지 못했을 때(네트워크 오류·HTTP 4xx/5xx). 사유 문자열을 넘긴다. */
+    private val onError: (String) -> Unit = {},
 ) {
     private var webView: WebView? = null
     private var customView: View? = null
@@ -64,6 +69,26 @@ class WebPlayerHost(
                 override fun onPageFinished(view: WebView?, url: String?) {
                     onProgress(100)
                     onPageFinished()
+                }
+
+                // 하위 리소스(광고·이미지) 실패는 무시하고, 메인 페이지 실패만 알린다.
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    error: WebResourceError?,
+                ) {
+                    if (request?.isForMainFrame == true) {
+                        onError("${error?.description ?: ""}(${error?.errorCode ?: -1})")
+                    }
+                }
+
+                override fun onReceivedHttpError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    errorResponse: WebResourceResponse?,
+                ) {
+                    val code = errorResponse?.statusCode ?: 0
+                    if (request?.isForMainFrame == true && code >= 400) onError("HTTP $code")
                 }
             }
             isVerticalScrollBarEnabled = true
