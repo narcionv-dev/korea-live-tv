@@ -1,0 +1,37 @@
+name: channel-health
+
+# 채널 헬스체크 — push/PR + 매일 08:00 KST(23:00 UTC) + 수동 실행
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'channels/**'
+      - 'scripts/check_channels.py'
+      - '.github/workflows/channel-health.yml'
+  pull_request:
+    paths:
+      - 'channels/**'
+      - 'scripts/check_channels.py'
+  schedule:
+    - cron: '0 23 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 채널 헬스체크
+        run: |
+          set -o pipefail
+          python3 scripts/check_channels.py | tee health.txt
+          python3 scripts/check_channels.py --json > health.json
+
